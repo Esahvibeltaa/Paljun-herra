@@ -59,7 +59,7 @@ Jatko-osa, jossa ykkösosan parhaat osat ovat pohjana:
 - **Lajittelutorni:** jossain kohtaa noustaan hihnoja pitkin noin kahden peliruudun verran (~310 px), kamera nousee mukana. Hihnat vuorotellen vasemmalla ja oikealla, nousu 28 px/taso (hyppy ~30 px), rako 20 px; saman puolen hihnojen väli 56 px, jotta hahmo (52 px) mahtuu. Vaarat: laukkukourun putoavat laukut, vartijat. Huipulla portti M1 kiitotielle.
 - **Pudotus:** alemmilta hihnoilta ilmainen, ylemmiltä menetetään terveyttä. Sääntö pudotuskorkeuden mukaan (`FALL`): enintään kahden tason pudotus (~60 px) on ilmainen, sitä korkeammalta vahinko kasvaa korkeuden mukaan (katto). Pudotus päättyy aina lähimpään alla olevaan hihnaan tai lattiaan.
 - **Rakenne (ehdotus):** terminaali (vanhus kahvilassa) → matkatavarahalli (matalat hihnat) → lajittelutorni → portti M1 ja kiitotie (kilpajuoksu koneelle, livahdus ruumaan).
-- Avoinna: vanhuksen toinen liike (tuoppikoukku vai kaatuva puu).
+- Vanhuksen toinen liike: tuoppikoukku (kahvilassa).
 
 ## Pelin runko (koottu päätöksistä)
 
@@ -68,7 +68,7 @@ Jatko-osa, jossa ykkösosan parhaat osat ovat pohjana:
 3. Kenttä: Rovaniemen keskusta yöllä – dieselsällit, lukitut latausasemat. (Ensimmäinen pelattava versio tehty kehitysversioon.)
 4. Lapin vanhus opettaa humalanyrkin (kota Santaparkin lähellä).
 5. Kenttä: Santapark – kaapatut tontut. Pomo: Pajakylän paha joulupukki. (Ensimmäinen pelattava versio tehty kehitysversioon; Pera kuskaa Rovaniemeltä.)
-6. Kenttä: lentokenttä – livahdus Mersumiehen yksityiskoneen ruumaan.
+6. Kenttä: lentokenttä – livahdus Mersumiehen yksityiskoneen ruumaan. (Ensimmäinen pelattava versio tehty: hihnatasot, lajittelutorni, tuoppikoukku.)
 7. Kenttä: Pattaya yöllä.
 8. Kenttä: viidakko.
 9. Kenttä: Mersumiehen huvila ja palvelinsali. Loppupomo: Mersumies. Latausasemat vapautuvat, Sam Disco palaa sähköautomiehille.
@@ -178,3 +178,10 @@ Liika humala sammuttaa, liian vähäinen ei avaa tyylejä: humala on resurssi, j
 - Rovaniemen osiosaumat pehmeiksi (`rovaSeams`): usvakaista (liukuväri kerran, `seamHaze`) sillan ja Koskikadun sekä Koskikadun ja Lordin aukion rajalle. Sillan päähän kuusikkoinen jokiluiska joen tasolta kadulle, leveä kivinen maatuki lumihattuineen, kaiteen päätypylväs ja katulyhty. Aukion portille luminen kivimuuri PUB-ovitalosta kyltin tolppiin, lyhty ja kuuset; kyltti piirretään usvan päälle. Ovitaloille perspektiivin mukainen kylki. Kylki on nyt yhteinen funktio `perspSide` (Rovaniemen ovitalot ja Santaparkin pajat).
 - Testipalautteen perusteella helpotettu: (1) kiinniotoissa suoja-aika `GRAB.cool` 4 s otteen päättymisestä (Esa ehtii vaihtaa paikkaa) ja vihollisten nappausalttius horjahdusikkunassa 2,4 → 1,4 (≈83 % → 65 %). Mitattu väistelevällä botilla 5 vihollisen aallossa: kiinniottoja 9,0 → 3,8/min, hp-menetys 93 → 75. (2) Humala haihtuu hitaammin (`HUMALA.decay` 0,7 → 0,35 %/s: tölkki riittää ~30 s) ja selvänä lyöntivoima 50 % → 70 %.
 - Santaparkin oma teema "Pajojen varjot" (`spkMusicStep`, `SPKM`, alkuperäinen): d-molli 116 bpm, 8 tahdin kierto (Dm Bb Gm A | Dm F Gm A7), kulkuset, soittorasiamelodia kaikuineen (`musicBox`), arpeggiokimallus, matala urkupohja ja putkikello (`tubeBell`) kierron alussa ja puolivälissä. Kentät voivat nyt valita musiikkinsa (`L.music`). Voimakkuus samaa luokkaa kuin muut teemat (mitattu offline-renderöinnillä).
+- Kenttä 3 Rovaniemen lentokenttä (`10h_lentokentta.js`) ja hihnatasojen moottori (`10a_alustat.js`):
+  - Tasot `L.plats` (yksisuuntaiset, kuljetus `v`, syvyyskaista tai -väli `zr`), seinät `L.walls` (voivat riippua tilasta), pudotusvahinko korkeuden mukaan (`FALL`: ≤ 60 px ilmainen, sitten 0,32/px, katto 30), viholliset ja liittolaiset pysyvät tasonsa rajoissa, liittolaiset hyppäävät Esan perään (`PLAT_ALLY`), aallot korkeuden mukaan (`minH`) ja tasoille (`at`), laukut hihnoilla (osuvat, lyönti pudottaa, putoava osuu alla olevaan), laukkukourut.
+  - Osiot: terminaali (lasiseinä, lähtötaulu vaijereissa, penkit, juliste, kahvila jossa vanhus) → oviaukko MATKATAVARAT → matkatavarahalli (kolme hihnaa 28/56/28 px, karusellisaareke estää kulun lattiaa pitkin) → oviaukko LAJITTELU → lajittelutorni (11 hihnaa 28 px välein vuorotellen, rako 16 px, tasot 5 ja 9 kuljettavat poispäin, nousu 336 px, kamera nousee) → portti M1 ja koneen käytävä (leveä kansi, ikkunoista Mersumiehen kone).
+  - Ulkona lasin takana kerroksittain: revontulet, metsä, lennonjohtotorni pyyhkivällä majakalla, kiitotie lähestymisvalojen "jäniksellä" ja ajoittain nouseva kone, asematasolla pysäköidyt koneet (NAPA AIR, POROLENTO – keksityt) majakkavaloineen, matkatavaravaunut, kenttätyöntekijä ohjauskepein, valomastot, lumisade. Sisällä kävelevät matkustajat, vaihtuva lähtötaulu, höyryävä kahvinkeitin, taustakarusellit, tornin taustahihnat ja varoitusvalot.
+  - Henkivartijat (`KT.va`: musta puku, aurinkolasit, nappikuuloke; torjuvat, nappaavat). Kahvilassa vanhus opettaa tuoppikoukun (horjahduksen aikana lyönti, osuman jälkeen toinen lyönti nostaa; ensimmäinen isku horjauttaa `stun`, jatkolla syöksy). Portti hallin suuntaan aukeaa vasta opetuksen jälkeen. Puhe yhteisellä `talkRun`-funktiolla (myös Lordin aukio), tunnisteet `tapTag`.
+  - Kulku: pukin voiton jälkeen suoraan lentokentälle (Pera odottaa parkissa); lopuksi näytös: livahdus ruumaan, kone nousee ja Pera vilkuttaa Teslan vierellä (uusi Pera-sprite), herätys ruumasta Pattayalla → jatkoa seuraa. Tarkistuspiste `lento`.
+  - Yleistykset: `floorBands` (lattiaosiot ja saumat), `spkPortals(c,T,lista)`, `rovaStrip` korkea rajaus, liikkeiden `stun`.

@@ -31,8 +31,8 @@ def build(julkinen: bool, nimi: str, otsikko: str = '') -> str:
     page = page.replace('/*TYYLI*/', css).replace('/*KOODI*/', lippu + '\n' + '\n'.join(parts))
     if nimi == 'testi.html':  # testiversion sivuteksti ja jakokuvaus: pelattava osa, ei "pelattavissa pian"
         page = (page.replace('Alkunäytös: Esan puhelin soi. Mersumies on palannut. Peli pelattavissa pian!',
-                             'Testiversio: mökin piha, road trip, Rovaniemi ja Rysty-Rane, Santapark ja Pajakylän paha joulupukki!')
-                    .replace('– alkunäytös. Peli pelattavissa pian!', '– testiversio. Rovaniemi, Santapark ja Pajakylän pukki.'))
+                             'Testiversio: mökin piha, road trip, Rovaniemi ja Rysty-Rane, Santapark, Pajakylän paha joulupukki ja lentokenttä!')
+                    .replace('– alkunäytös. Peli pelattavissa pian!', '– testiversio. Rovaniemi, Santapark, Pajakylän pukki ja lentokenttä.'))
     if otsikko:  # kehitysversiolle oma otsikko, jotta sen erottaa julkisesta
         page = page.replace('<title>', '<title>' + otsikko, 1)
     out_dir = os.path.join(HERE, 'dist')

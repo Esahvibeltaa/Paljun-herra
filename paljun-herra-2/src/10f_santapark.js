@@ -226,12 +226,14 @@ const SEAMC={};// saumojen liukuvärit luodaan kerran (origo 0, piirretään sii
 function seamGrad(k,A,B){if(SEAMC[k])return SEAMC[k];const w=SEAM.floor,q=g.createLinearGradient(0,0,w,0);q.addColorStop(0,A.c2);q.addColorStop(1,B.c2);
  const v=g.createLinearGradient(0,104,0,160);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.28)');return SEAMC[k]={q,v}}
 const FROST=Array.from({length:70},(_,k)=>{const u=Math.pow(hsh(k+600),.5);return[SPKX.pajat-u*SEAM.frost,106+hsh(k+610)*52,.6+hsh(k+620)*1.4]});
-function spkFloor(c){for(const f of SFLOOR){const x0=Math.max(0,f.a-c),x1=Math.min(W,f.b-c);if(x1<=x0)continue;g.fillStyle=mkLg(104,160,[[0,f.c2],[1,f.c1]]);g.fillRect(x0,104,x1-x0,56);R('rgba(255,255,255,.15)',x0,104,x1-x0,1)}
+/* Lattia osioittain (F = [{a,b,c1,c2}]): pystyliukuväri osioittain, saumoissa materiaali liukuu toiseen (SEAM.floor px).
+   Liukuvärit luodaan kerran avaimella key. Yhteinen Santaparkille ja lentokentälle. */
+function floorBands(c,F,key){for(const f of F){const x0=Math.max(0,f.a-c),x1=Math.min(W,f.b-c);if(x1<=x0)continue;g.fillStyle=mkLg(104,160,[[0,f.c2],[1,f.c1]]);g.fillRect(x0,104,x1-x0,56);R('rgba(255,255,255,.15)',x0,104,x1-x0,1)}
+ for(let k=0;k<F.length-1;k++){const b=F[k].b,sx=b-c-SEAM.floor/2;if(sx>W||sx+SEAM.floor<0)continue;const G=seamGrad(key+k,F[k],F[k+1]);g.save();g.translate(sx,0);g.fillStyle=G.q;g.fillRect(0,104,SEAM.floor,56);g.fillStyle=G.v;g.fillRect(0,104,SEAM.floor,56);g.restore()}}
+function spkFloor(c){floorBands(c,SFLOOR,'spk');
  // lankut ohenevat sauman lähellä
  for(let x=-(c%16);x<W;x+=16){const wx=x+c;if(wx>SPKX.tunneli&&wx<SPKX.pajat){const e=Math.min(1,(wx-SPKX.tunneli)/SEAM.floor,(SPKX.pajat-wx)/SEAM.floor);if(e>0)R(`rgba(0,0,0,${.25*e})`,x,105,.7,55)}}
  {const x0=Math.max(0,SPKX.pajat-c),x1=Math.min(W,SPKX.galleria-c);if(x1>x0){g.save();g.beginPath();g.rect(x0,104,x1-x0,56);g.clip();for(let i=0;i<6;i++){const sx=((i*67-c)%W+W)%W;R('rgba(255,255,255,.12)',sx,110+i*7,40,1)}g.restore()}}
- // saumat: materiaali liukuu toiseen
- for(let k=0;k<SFLOOR.length-1;k++){const b=SFLOOR[k].b,sx=b-c-SEAM.floor/2;if(sx>W||sx+SEAM.floor<0)continue;const G=seamGrad(k,SFLOOR[k],SFLOOR[k+1]);g.save();g.translate(sx,0);g.fillStyle=G.q;g.fillRect(0,104,SEAM.floor,56);g.fillStyle=G.v;g.fillRect(0,104,SEAM.floor,56);g.restore()}
  for(const [x,y,r] of FROST){const sx=x-c;if(sx<-2||sx>W+2)continue;R('rgba(220,240,255,.5)',sx,y,r,r*.6)}
  {const cs=SPKX.galleria+SEAM.carpet,x0=Math.max(0,cs-c),x1=Math.min(W,SPKX.len-c);if(x1>x0){R('#8a1a22',x0,116,x1-x0,26);R('#c8a04a',x0,116,x1-x0,1.5);R('#c8a04a',x0,140,x1-x0,1.5);const ex=cs-c;if(ex>-4&&ex<W){R('#c8a04a',ex,116,2,26);for(let y=117;y<142;y+=3)R('#e8c870',ex-1.5,y,1.5,1.5)}}}// maton kultareuna ja hapsut
  const nx=SPKX.napapiiri-c;if(nx>-10&&nx<W+10){R('#e8eef8',nx-1,104,2,56);R('rgba(255,255,255,.3)',nx-4,104,8,56)}}
@@ -242,7 +244,7 @@ const PSTY={puu:{p:'#4a2e18',h:'#6a4426',d:'#2a1a0c'},jaa:{p:'#6a9ac8',h:'#b0d8f
 const PRT={half:30,pil:13,top:32,lint:12};// kamana yläpalkin nimien alapuolella
 const PGLOW={};
 function portalGlow(rgb){if(PGLOW[rgb])return PGLOW[rgb];const q=g.createRadialGradient(0,70,2,0,70,SEAM.glow);q.addColorStop(0,`rgba(${rgb},.22)`);q.addColorStop(1,`rgba(${rgb},0)`);return PGLOW[rgb]=q}
-function spkPortals(c,T){for(const P of PORTAL){const sx=P.x-c;if(sx<-SEAM.glow||sx>W+SEAM.glow)continue;const S=PSTY[P.st],L=sx-PRT.half,Rx=sx+PRT.half-PRT.pil;
+function spkPortals(c,T,LIST){for(const P of LIST||PORTAL){const sx=P.x-c;if(sx<-SEAM.glow||sx>W+SEAM.glow)continue;const S=PSTY[P.st],L=sx-PRT.half,Rx=sx+PRT.half-PRT.pil;
  g.save();g.globalCompositeOperation='lighter';g.translate(sx,0);g.fillStyle=portalGlow(P.glow);g.fillRect(-SEAM.glow,0,SEAM.glow*2,104);g.restore();
  [L,Rx].forEach(x=>{R(S.d,x-2,PRT.top,PRT.pil+4,104-PRT.top);R(S.p,x,PRT.top,PRT.pil,104-PRT.top);R(S.h,x,PRT.top,3,104-PRT.top);R(S.d,x-3,100,PRT.pil+6,4)});// pielet ja jalustat
  R(S.d,L-4,PRT.top-2,PRT.half*2+8,PRT.lint+2);R(S.p,L-3,PRT.top-1,PRT.half*2+6,PRT.lint);R(S.h,L-3,PRT.top-1,PRT.half*2+6,2);// kamana

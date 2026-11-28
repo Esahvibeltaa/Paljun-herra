@@ -72,4 +72,4 @@ const PUKKI_CUT=[{draw:pukkiCut,music:'vt',lines:[['','Salin lahjakaapista kuulu
  ['Esa','Kuka sen palkkasi?'],['Valepukki','Mersumies... Se lähti lentokentälle yksityiskoneella. Sam Discon palvelin on mukana.'],
  ['Oikea pukki','Tontut ovat taas omia itsejään. Ottakaa tämä, lahja kiltille humalanyrkkeilijälle.'],['Esa','Kupari! Oikea pukki on paras pukki.'],
  ['Pera','(puhelimessa) Kuulin kaiken. Euroopan nopein Tesla-kuski on jo lentokentän parkissa.']]}];
-function pukkiWon(){B.h=Math.min(100,B.h+10);startCut(PUKKI_CUT,showTbc)}
+function pukkiWon(){B.h=Math.min(100,B.h+10);startCut(PUKKI_CUT,startLento)}// Pera odottaa jo lentokentän parkissa

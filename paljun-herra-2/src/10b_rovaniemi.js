@@ -146,6 +146,11 @@ const AUKIO={start:1900,near:28,lineT:3.2};
 const VANHUS_LINES=[['vh','Lapin vanhus: Hmm? Pakkasta riittää, mutta viisautta ei.'],['p','Esa: Kuka sä olet?'],['vh','Lapin vanhus: Vanha mies penkillä. Kerran minua kutsuttiin Lapin humalanyrkiksi.'],
  ['vh','Lapin vanhus: Tyhjä tuoppi on täynnä mahdollisuuksia. Täysi tuoppi on täynnä... no, olutta.'],['vh','Lapin vanhus: Kun olet sopivasti hiprakassa, älä taistele vastaan. Horju. Isku menee ohi.'],
  ['vh','Lapin vanhus: Ja syö jotain. Kioskin poroburgeri on hyvää.']];
+/* Puhetilanne: Esa pysähtyy, repliikit vaihtuvat AUKIO.lineT välein; vh = vanhuksen puhekuplan paikka, done = lopuksi */
+function talkRun(Q,lines,dt,vh,done){const e=M.e;e.vx=e.vz=0;if(e.st==='walk')e.st='idle';Q.t+=dt;const i=Math.floor(Q.t/AUKIO.lineT);
+ if(i!==Q.talk||Q.t<dt*1.5){if(i<lines.length){Q.talk=i;const [k,l]=lines[i];mjSay(k==='vh'?vh:k,l)}else{Q.talk=-1;done()}}}
+/* Uusi taito: soittorasian nouseva fanfaari ja ilmoitus (ei selitystä, sääntö 7) */
+function skillJingle(name){duck(.32);[523,659,784,1047,1319].forEach((f,i)=>tn(f,f,.25,.07,'square',i*.09));msgL=['UUSI TAITO: '+name];M.go=3}
 function aukioQ(){return M.rvQ||(M.rvQ={on:0,burger:0,talk:-1,t:0,taught:0,pu:0})}
 function aukioUse(k){const Q=aukioQ(),e=M.e;if(!Q.on)return false;
  if(k==='kioski'&&!Q.burger){Q.burger=1;e.hp=e.mhp;B.h=0;M.w20=1;mjSay('k','Kermis: Poroburgeri! Ota mullekin.');msgL=['Poroburgeri: terveys täynnä, humala haihtui.'];[523,659,784].forEach((f,i)=>tn(f,f,.15,.06,'triangle',i*.1));return true}
@@ -156,10 +161,11 @@ function aukioTap(wx,wy){const Q=aukioQ();if(!Q.on)return false;const k=Math.abs
 function aukioStep(dt){const Q=aukioQ(),e=M.e;
  if(!Q.on&&M.wi>=M.L.waves.length&&!M.lock&&e.x>=AUKIO.start){Q.on=1;duck(.08);msgL=['Lordin aukio hiljenee...','Kioski ja penkin vanhus odottavat.']}
  if(!Q.on)return;const u=keysNow().u;if(u&&!Q.pu){const k=aukioNear();if(k)aukioUse(k)}Q.pu=u;
- if(Q.talk>=0){e.vx=e.vz=0;if(e.st==='walk')e.st='idle';Q.t+=dt;const i=Math.floor(Q.t/AUKIO.lineT);if(i!==Q.talk||Q.t<dt*1.5){if(i<VANHUS_LINES.length){Q.talk=i;const [k,l]=VANHUS_LINES[i];mjSay(k==='vh'?{x:RV.penkki,z:2,sc:.9}:k,l)}else{Q.talk=-1;Q.taught=1;SKILL.dodge=true;duck(.32);
-   [523,659,784,1047,1319].forEach((f,i)=>tn(f,f,.25,.07,'square',i*.09));msgL=['UUSI TAITO: HORJUVA VÄISTÖ'];M.go=3}}}}
+ if(Q.talk>=0)talkRun(Q,VANHUS_LINES,dt,{x:RV.penkki,z:2,sc:.9},()=>{Q.taught=1;SKILL.dodge=true;skillJingle('HORJUVA VÄISTÖ')})}
 function aukioHints(T){const Q=M.rvQ;if(!Q||!Q.on||Q.talk>=0||M.ph!=='play'||Math.sin(T*6)<-.3)return;const k=aukioNear();const tag=(k==='kioski'&&!Q.burger)?['POROBURGERI',RV.kioski]:(k==='penkki'&&!Q.taught)?['PUHU',RV.penkki]:null;if(!tag)return;
- const hx=tag[1]-M.cam,hy=40+Math.round(M.camY||0);g.save();g.font='bold 9px monospace';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#1a0820';g.strokeText('↑ '+tag[0],hx,hy);g.fillStyle='#9ff';g.fillText('↑ '+tag[0],hx,hy);g.restore()}
+ tapTag(tag[0],tag[1])}
+/* Toimintatunniste esineen kohdalla (ylös tai napautus): yhteinen aukiolle ja lentokentän kahvilalle */
+function tapTag(txt,wx){const hx=wx-M.cam,hy=40+Math.round(M.camY||0);g.save();g.font='bold 9px monospace';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#1a0820';g.strokeText('↑ '+txt,hx,hy);g.fillStyle='#9ff';g.fillText('↑ '+txt,hx,hy);g.restore()}
 function rovaStep(dt){const st=rovaSt();rovaDoors(dt);for(const s of st){if(s.free){s.t+=dt;continue}if(M.wi>s.w){s.free=1;s.t=0;const n=st.filter(x=>x.free).length;
  msgL=['Latausasema vapautettu! ('+n+'/'+st.length+')'];[784,988,1175,1568].forEach((f,i)=>tn(f,f,.12,.06,'square',i*.07));const q=RV_QUIP[(n-1)%RV_QUIP.length];mjSay(q[0],q[1])}}aukioStep(dt);raneStep()}
 function rovaHud(T){aukioHints(T);const st=M.rv||RV_ST,n=st.filter(s=>s.free).length;g.save();g.font='bold 7px monospace';g.textAlign='right';g.fillStyle=n===st.length?'#7dff9a':'#bfe8ff';g.shadowColor='#000';g.shadowBlur=2;g.fillText('ASEMAT '+n+'/'+st.length,314,29);g.restore()}
@@ -170,7 +176,7 @@ function rovaSky(){g.fillStyle=mkLg(10,110,[[0,'#03041a'],[1,'#1e2456']]);g.fill
 function rovaGround(){R('#3a3a4a',0,104,W,8);R('#5a5a6a',0,104,W,1);R('#8a8a98',0,111,W,1.5);g.fillStyle=mkLg(112,160,[[0,'#2c2c36'],[1,'#1a1a22']]);g.fillRect(0,112,W,48)}
 /* Osion kaistale ruudulla: piirtää fn:n vain sille alueelle, jossa kameran mukaan näkyy maailman väli [a,b).
    clip=false: ei leikkausta, fn saa rajat ruudulla ja piirtää vain kokonaiset talot (ei terävästi katkeavia julkisivuja) */
-function rovaStrip(c,a,b,fn,clip){const x0=Math.max(0,a-c),x1=Math.min(W,b-c);if(x1<=x0)return;if(clip===false){fn(a-c,b-c);return}g.save();g.beginPath();g.rect(x0,-200,x1-x0,400);g.clip();fn(a-c,b-c);g.restore()}
+function rovaStrip(c,a,b,fn,clip){const x0=Math.max(0,a-c),x1=Math.min(W,b-c);if(x1<=x0)return;if(clip===false){fn(a-c,b-c);return}g.save();g.beginPath();g.rect(x0,-1000,x1-x0,1400);g.clip();fn(a-c,b-c);g.restore()}// korkea rajaus: pystykamera voi nousta paljon (lentokentän torni)
 /* Pystyparallaksi: kerros p (0 = taivas paikallaan, 1 = kulkee maailman mukana) kumoaa osan pystykameran siirrosta */
 function vpar(p,fn){const d=-Math.round(M.camY||0)*(1-p);if(!d){fn();return}g.save();g.translate(0,d);fn();g.restore()}
 function kynttila(x,T){R('#7a7e8a',x-3,32,6,72);R('#9a9eaa',x-3,32,2,72);R('#5a5e6a',x-5,30,10,3);
