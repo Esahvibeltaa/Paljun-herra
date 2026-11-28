@@ -53,6 +53,14 @@ Jatko-osa, jossa ykkösosan parhaat osat ovat pohjana:
 - **Viholliset (dieselsällit):** haalarimiehet ja toppahaalareissa olevat takatukkaukot.
 - **Lordin aukion hiljainen vaihe:** taistelu taukoaa. Kioskista voi ostaa poroburgerin, joka palauttaa terveyden ja vie humalan. Penkillä istuu mystinen Lapin vanhus; klikkaamalla hänen luokseen mennään juttelemaan ja hän opettaa uuden taidon.
 
+## Lentokenttä (kenttä 3) – päätökset
+
+- **Tasohyppely matkatavarahihnoilla eri korkeuksilla** (mallikuvat: matkatavarahalli ja lajittelutorni). Hihnat kuljettavat kuten Santaparkissa, tasot kantavat tukevilla jaloilla ja päätypylväillä.
+- **Lajittelutorni:** jossain kohtaa noustaan hihnoja pitkin noin kahden peliruudun verran (~310 px), kamera nousee mukana. Hihnat vuorotellen vasemmalla ja oikealla, nousu 28 px/taso (hyppy ~30 px), rako 20 px; saman puolen hihnojen väli 56 px, jotta hahmo (52 px) mahtuu. Vaarat: laukkukourun putoavat laukut, vartijat. Huipulla portti M1 kiitotielle.
+- **Pudotus:** alemmilta hihnoilta ilmainen, ylemmiltä menetetään terveyttä. Sääntö pudotuskorkeuden mukaan (`FALL`): enintään kahden tason pudotus (~60 px) on ilmainen, sitä korkeammalta vahinko kasvaa korkeuden mukaan (katto). Pudotus päättyy aina lähimpään alla olevaan hihnaan tai lattiaan.
+- **Rakenne (ehdotus):** terminaali (vanhus kahvilassa) → matkatavarahalli (matalat hihnat) → lajittelutorni → portti M1 ja kiitotie (kilpajuoksu koneelle, livahdus ruumaan).
+- Avoinna: vanhuksen toinen liike (tuoppikoukku vai kaatuva puu).
+
 ## Pelin runko (koottu päätöksistä)
 
 1. Alkunäytös (tehty): krapulainen mökki, Peran puhelu, Mersumies on palannut ja kaapannut Sam Discon palvelimen.
