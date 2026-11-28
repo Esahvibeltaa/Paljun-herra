@@ -46,13 +46,34 @@ const PAJAT=[{n:'LELUPAJA',c:'#7a4a2a'},{n:'KARKKIPAJA',c:'#6a3a4a'},{n:'PAKETTI
 const PAJA={x0:552,w:140,gap:44,h:76,gf:68,door:[24,58],win:[30,20],
  back:{p:.7,s:.62,n:9,gap:104,x0:0,dy:24}};// takarivi: vierityskerroin, mittakaava (perspektiivi), määrä, väli
 const VEISTOT=['poro','karhu','tonttu','kuusi','poro'];
-const LSP={n:2,of:2,fin:1,noW:1,indoor:1,name:'Santapark',hud:'SANTAPARK',len:SPKX.len,
+const LSP={n:2,of:2,fin:1,noW:1,indoor:1,music:'spk',name:'Santapark',hud:'SANTAPARK',len:SPKX.len,
  waves:[{x:250,list:['to','to']},{x:560,list:['to','hm','to']},{x:820,list:['to','to','tk','to']},{x:1100,list:['hm','to','to','tk']},
   {x:1420,list:['to','to','to','hm']},{x:1700,list:['tk','to','hm','to','to']},{x:2060,list:['to','tk','to','hm','to','to']}],
  bins:[[200,28,'c'],[640,10,'v'],[1000,30,'w'],[1380,12,'c'],[1600,30,'v'],[1960,20,'c'],[2120,8,'v']],
  msg:['Kenttä 2: Santapark','Tontut on kaapattu!'],say:['k','Kermis: Joulu kesken kesän? Rock!'],
  done:['Pajakylän sali on hiljentynyt...','Valtaistuimelta nousee joku.','Napauta: jatka.'],
  bg:spkBg,onFg:spkFg,onDraw:spkDraw,onStep:spkStep,onMove:spkMove,onHud:spkHud,onSort:spkSort,binDraw:crateDraw};
+/* Santaparkin teema "Pajojen varjot" (alkuperäinen): d-molli 116 bpm, 8 tahdin kierto. Kulkuset kahdeksasosina,
+   soittorasiamelodia (siniääni + korkea yläsävel), arpeggiokimallus, matala urkupohja ja putkikello antavat uhkaa:
+   joulupuisto on kaapattu. Jälkimmäinen puolisko vastaa korkeammalta ja päättyy A7:ään, joka vie takaisin alkuun. */
+const SPKM={bpm:116,
+ root:[38,34,43,45,38,41,43,45],// Dm Bb Gm A | Dm F Gm A7 (bassosävelet)
+ chord:[[0,3,7],[0,4,7],[0,3,7],[0,4,7],[0,3,7],[0,4,7],[0,3,7],[0,4,7,10]],
+ mel:[[74,-1,77,-1,81,-1,-1,-1,79,-1,77,-1,76,-1,-1,-1],[74,-1,-1,-1,70,-1,72,-1,74,-1,77,-1,-1,-1,0,-1],[79,-1,77,-1,74,-1,-1,-1,70,-1,74,-1,79,-1,-1,-1],[81,-1,-1,-1,73,-1,76,-1,79,-1,-1,-1,0,-1,-1,-1],
+  [86,-1,-1,-1,84,-1,81,-1,82,-1,81,-1,77,-1,-1,-1],[77,-1,81,-1,84,-1,-1,-1,82,-1,81,-1,77,-1,0,-1],[79,-1,82,-1,86,-1,-1,-1,84,-1,82,-1,79,-1,-1,-1],[81,-1,-1,-1,-1,-1,-1,-1,79,-1,76,-1,73,-1,-1,-1]]};
+/* Soittorasian ääni: perussävel ja hiljainen kahden oktaavin yläsävel, nopea vaimeneminen */
+function musicBox(t0,n,v){const f=mf(n);mt(t0,f,f,.9,v,'sine');mt(t0,f*4.02,f*4.02,.25,v*.22,'sine')}
+/* Putkikello: epäharmoniset osasävelet, pitkä soitto */
+function tubeBell(t0,n,v){const f=mf(n);[[1,1],[2.76,.45],[5.4,.2]].forEach(([k,a])=>mt(t0,f*k,f*k,2.4/k+.4,v*a,'sine'))}
+function spkMusicStep(t0,st,L){const s=st%16,bar=Math.floor(st/16)%8,r=SPKM.root[bar],ch=SPKM.chord[bar];
+ if(s===0){tv(t0,mf(r-12),L*15.5,.12,'triangle');tv(t0,mf(r+12+ch[1]),L*15.5,.014,.5);tv(t0,mf(r+12+ch[2]),L*15.5,.012,.5)}// urkupohja
+ if(s%4===0)tv(t0,mf(s===8?r+12:r),L*3,.3,'triangle');else if(s===6||s===14)tv(t0,mf(r+7),L*1.5,.18,'triangle');// basso
+ if(s===0||s===8)mt(t0,110,42,.12,.6,'sine');if(s===4||s===12)mn(t0,.09,'bandpass',2400,.16);// komppi
+ if(s%2===0)mn(t0,.045,'highpass',8200,s%4===2?.1:.05);if(s%4===3)mn(t0,.03,'highpass',9500,.04);// kulkuset
+ if(s%2===1){const n=r+24+ch[((s-1)/2)%ch.length]+(s>8?12:0);musicBox(t0,n,.018)}// arpeggiokimallus
+ const m=SPKM.mel[bar][s];if(m>0){let k=0;while(k<7&&SPKM.mel[bar][s+1+k]===-1)k++;musicBox(t0,m,.075);if(k>=3)musicBox(t0+L*2,m,.025)}// melodia + kaiku
+ if(s===0&&(bar===0||bar===4))tubeBell(t0,r+24,.07)}
+MST.spk=[SPKM.bpm,spkMusicStep];
 function startSanta(){saveSet('santa');SKILL.dodge=true;LV.length=1;LV.push(LSP);startMJ()}
 
 /* Liukuhihnat ja jää: kutsutaan tekoälyn jälkeen ja ennen fysiikkaa (mjUpd) */

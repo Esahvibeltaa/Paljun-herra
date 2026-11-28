@@ -32,7 +32,7 @@ function mjLevel(n,retry){const L=LV[n];M.lvl=n;M.L=L;M.camY=0;const hp=retry?10
  if(L.boss){M.e.x=60;M.al[0].x=40;M.al[1].x=24}
  Object.assign(M,{w:{x:12,z:36,wk:0,face:1,gone:n>1||L.noW?1:0},hk:L.boss?{x:270,z:6,tied:1,x0:270}:null,ents:[M.e,...M.al],cam:0,lock:0,wi:0,sq:[],proj:[],items:[],fx:[],objs:L.bins.map(b=>({x:b[0],z:b[1],drop:b[2],br:0,bt:0})),q:[],hist:[],ck:0,t:0,ph:L.intro?(retry?'play':'intro'):L.boss?'bintro':'title',say:null,sayT:0,ii:0,stop:0,van:null,kt:0,nx:6,smoke:0,boss:null,stg:0,w80:0,w20:0});
  if(L.boss){mjSpawn('ms');M.wi=1}
- musicStop();musicStart(L.boss?'bb':'b');
+ musicStop();musicStart(L.music||(L.boss?'bb':'b'));
  msgL=retry?['Uusi yritys!',L.msg?L.msg[0]:'']:L.intro?['Falconin pihalla...']:L.boss?(L.msg||['Pomo odottaa...']):L.msg;
  if(L.boss){M.lock=1;M.camT=0}}
 function mjPress(a){if(M.ph==='play')pushPress(M.q,M.ck,a,M.e&&M.e.y>0)}
