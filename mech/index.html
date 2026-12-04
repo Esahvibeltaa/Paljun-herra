@@ -144,6 +144,13 @@ const OPT={range:650,t:1.2,ref:200};
 // muutos (rad/s²), slope = ylämäen hidastus (korkeusero/matka), camK/camC = ohjaamon jousi ja vaimennus, kick = askeleen isku,
 // nod = askeleen nyökkäys, sway = painonsiirto sivulle (m), tilt = kiihdytyksen kallistus, lean = kaarrekallistus
 const WALK={acc:5,brake:7,turnAcc:2.4,slope:2.2,camK:70,camC:10,kick:2.6,nod:.35,sway:.18,tilt:.012,lean:.006};
+// Seurannan epätarkkuus: suuntima- (rad) ja etäisyysvirhe (osuus matkasta) tutka- ja näköseurannalle; virhe pienenee seurannan
+// jatkuessa (t = puoliintumisen aikavakio, s), min = jäännösvirhe (rad). Näkö antaa hyvän suunnan mutta huonon etäisyyden.
+const TRK={t:3,radBear:.05,radRange:.06,visBear:.02,visRange:.18,min:.004};
+// Tutka- ja lämpövaroitin (oma mittari). span = voimakkuuden log2-alue keskustasta reunaan, err0/errMin = suuntiman alku- ja
+// vähimmäisvirhe (rad), tTime = tarkentuminen ajan myötä (1/s), tMove = kolmiomittaus oman sivuttaisliikkeen myötä (per m/s),
+// lost = seurannan katoamisaika (s), irErr0/irMin/irFull = lämpöpalkin alkuleveys, havaintoraja ja täysi pituus, tick = päivitysväli (s)
+const RWR={span:4.5,err0:.45,errMin:.05,tTime:.1,tMove:.035,lost:4,irErr0:.6,irErrMin:.07,irMin:.2,irFull:2,tick:.2};
 const RESTART=6;                                                     // käynnistysaika sammutuksesta (s)
 const CM={chaff:6,flare:6,decoy:2,chaffP:.7,flareP:.75,decoyT:30};   // vastatoimien määrät ja harhautustodennäköisyydet
 const PAL={
@@ -881,7 +888,16 @@ function observe(m,tick){
     if(lvl===1&&rec.lvl<2&&m.cueT<now)cue(m,angTo(m.pos,t.pos),3);   // epämääräinen havainto kääntää katseen
     rec.los=los;rec.rr=rr;rec.ir=ir;rec.em=esm;
     if(dop){rec.dop=dop.dop;rec.sky=dop.sky;rec.vr=rr>=1?dop.vr:null}else rec.vr=null;
-    if(lvl>=2){rec.x=t.pos.x;rec.z=t.pos.z;rec.err=0;rec.esm=false;const sp=t.isDecoy?0:t.speed;rec.vx=Math.sin(t.yaw||0)*sp;rec.vz=Math.cos(t.yaw||0)*sp}
+    rec.vis=vis;
+    if(lvl>=2){
+      // Seurannan virhe: hidas satunnaiskulku suunnassa ja etäisyydessä, kutistuu seurannan jatkuessa
+      if(rec.lvl<2||rec.trkT==null){rec.trkT=0;rec.eu=rnd(-1,1);rec.ev=rnd(-1,1)}
+      rec.trkT+=tick; const q=1/(1+rec.trkT/TRK.t), radar=rr>=1&&rr>=vis;
+      const eb=(radar?TRK.radBear:TRK.visBear)*q+TRK.min, er=(radar?TRK.radRange:TRK.visRange)*q*d;
+      rec.eu=clamp(rec.eu+rnd(-.25,.25),-1,1); rec.ev=clamp(rec.ev+rnd(-.25,.25),-1,1);
+      const a=angTo(m.pos,t.pos)+rec.eu*eb, dd=Math.hypot(t.pos.x-m.pos.x,t.pos.z-m.pos.z)+rec.ev*er;
+      rec.x=m.pos.x+Math.sin(a)*dd;rec.z=m.pos.z+Math.cos(a)*dd;rec.err=Math.max(eb*d,er);rec.esm=false;
+      const sp=t.isDecoy?0:t.speed;rec.vx=Math.sin(t.yaw||0)*sp;rec.vz=Math.cos(t.yaw||0)*sp}
     else if(lvl===1){
       if(seis>=1){rec.x=t.pos.x+rnd(-35,35);rec.z=t.pos.z+rnd(-35,35);rec.err=45;rec.esm=false}
       else if(pas>=.5){rec.x=t.pos.x+rnd(-25,25);rec.z=t.pos.z+rnd(-25,25);rec.err=30;rec.esm=false}   // jotain näkyy, ei vielä varma
@@ -1107,8 +1123,30 @@ function updateThreats(dt){
   for(const o of mechs)if(o.alive&&o.team!=='blue'){if(o.pRadar&&radarActive(o)){TH.paint.push(o);worst=Math.max(worst,o.pMotion);if(o.pSky)TH.sky=true;if(o.paints)TH.detect=true}if(isLocked(o)&&o.lock.t===player)TH.lock=true;const r=o.know.get(player);if(r&&r.lvl>TH.seen)TH.seen=r.lvl}
   TH.notch=TH.paint.length>0&&worst<.7;
   for(const M of missiles)if(M.on&&M.target===player&&!M.decoy&&M.m.position.distanceToSquared(player.pos)<600*600)TH.msl.push(M);
+  updatePassive(dt);
   if(TH.lock&&!hintLock){hintLock=true;const r=wingmen().find(m=>m.name==='Routa');if(r)say('Routa','You are locked! Turn broadside to his radar and drop chaff. His Doppler cannot pick you out of the ground clutter.',r.col)}
   if((warnT-=dt)<=0&&player.alive){if(TH.msl.length){sfx('warn');warnT=.18}else if(TH.lock){sfx('warn');warnT=.5}else if(player.heat>80){sfx('beep');warnT=.5}}
+}
+// Passiivinen varoitin: tutkat (suunta + voimakkuus, ei etäisyyttä) ja lämpölähteet. Suuntiman virhe on pysyvä poikkeama u·err,
+// joka kutistuu seurannan jatkuessa ja nopeammin, kun oma robotti liikkuu sivuttain suuntimaan nähden (kolmiomittaus)
+const PT={rad:new Map(),ir:new Map()}; let ptT=0;
+function ptUpdate(map,t,str,err0,errMin,dt,extra){
+  let k=map.get(t); const p=player, b=angTo(p.pos,t.pos);
+  if(!k||gameT-k.seen>RWR.lost){k={u:rnd(-1,1),err:err0,str};map.set(t,k)}
+  const lat=Math.abs(Math.sin(p.yaw)*Math.cos(b)-Math.cos(p.yaw)*Math.sin(b))*Math.abs(p.speed);   // oma nopeus kohtisuoraan suuntimaa vastaan
+  k.err=Math.max(errMin,k.err*(1-dt*(RWR.tTime+RWR.tMove*lat)));
+  k.b=b+k.u*k.err; k.str=lerp(k.str,str*(1+rnd(-.15,.15)),.5); k.seen=gameT; Object.assign(k,extra);
+}
+function updatePassive(dt){
+  if((ptT-=dt)>0)return; const tk=RWR.tick-ptT; ptT=RWR.tick; const p=player;
+  const deaf=!p.alive||p.mode==='off'||p.restartT>0;
+  for(const o of mechs){if(!o.alive||o.team===p.team||deaf)continue;
+    const d=Math.max(1,o.pos.distanceTo(p.pos));
+    if(o.pRadar&&radarActive(o))ptUpdate(PT.rad,o,SENS.radar*1.5*o.sensMul/d,RWR.err0,RWR.errMin,tk,{lock:isLocked(o)&&o.lock.t===p});
+    const ir=SENS.ir*p.sensMul*o.sig.ir/d;
+    if(ir>=RWR.irMin&&d<SENS.max){center(p,_o);tCenter(o,_tp);_d.subVectors(_tp,_o).normalize();
+      if(castRay(_o,_d,d-3,p,false).dist>=d-3.5)ptUpdate(PT.ir,o,ir,RWR.irErr0,RWR.irErrMin,tk)}}
+  for(const M of [PT.rad,PT.ir])for(const [t,k] of M)if(!t.alive||gameT-k.seen>RWR.lost)M.delete(t);
 }
 function playerHurt(src,res,loc,comp,frac){
   const hard=res==='pen'||res==='crit';
@@ -1200,7 +1238,7 @@ scene.add(zoneMesh);
 function clearWorld(){
   for(const m of mechs)scene.remove(m.root),m.root.traverse(o=>o.geometry&&o.geometry.dispose());
   for(const d of decoys)scene.remove(d.mesh);
-  mechs.length=0;hitList.length=0;decoys.length=0;activeBeams.length=0;PIC.blue.clear();PIC.red.clear();
+  mechs.length=0;hitList.length=0;PT.rad.clear();PT.ir.clear();decoys.length=0;activeBeams.length=0;PIC.blue.clear();PIC.red.clear();
   for(const M of missiles){M.on=false;M.m.visible=false}
   for(const S of shells){S.on=false;S.mesh.visible=false}
   for(const B of beams)B.m.visible=false;
@@ -1335,12 +1373,17 @@ function buildFrame(){ // ohjaamon kehys piirretään vain koon muuttuessa
   c.strokeStyle='#59626d';c.beginPath();c.moveTo(pw*1.4,tb);c.lineTo(W-pw*1.4,tb);c.stroke();
   c.beginPath();c.moveTo(0,H);c.lineTo(0,top+22);c.lineTo(pw*1.8,top);c.lineTo(W-pw*1.8,top);c.lineTo(W,top+22);c.lineTo(W,H);c.fill();
   c.save();c.beginPath();c.rect(pw*1.8,top,W-pw*3.6,6);c.clip();for(let x=pw*1.8-20;x<W;x+=18){c.fillStyle='#f0b429';c.beginPath();c.moveTo(x,top+6);c.lineTo(x+9,top);c.lineTo(x+18,top);c.lineTo(x+9,top+6);c.fill()}c.restore();
-  const r=Math.min(dashH*.38,W*.1), PW=clamp((W-2*r)/2-pw*2-40,170,340);
-  LY.radar={x:W/2,y:top+dashH*.5+4,r};
-  LY.left={x:W/2-r-22-PW,y:top+18,w:PW,h:dashH-30}; LY.right={x:W/2+r+22,y:top+18,w:PW,h:dashH-30}; LY.top=tb; LY.pw=pw;
+  const r=Math.min(dashH*.38,W*.1), rw=r*.82, PW=clamp((W-2*r-2*rw-16)/2-pw*2-40,150,340);
+  LY.radar={x:W/2-rw-8,y:top+dashH*.5+4,r}; LY.rwr={x:W/2+r+8,y:top+dashH*.5+4,r:rw};
+  LY.left={x:LY.radar.x-r-22-PW,y:top+18,w:PW,h:dashH-30}; LY.right={x:LY.rwr.x+rw+22,y:top+18,w:PW,h:dashH-30}; LY.top=tb; LY.pw=pw;
   panel(c,LY.left.x,LY.left.y,LY.left.w,LY.left.h); panel(c,LY.right.x,LY.right.y,LY.right.w,LY.right.h);
   c.fillStyle='#0b1512';c.strokeStyle='#4a545e';c.lineWidth=3;c.beginPath();c.arc(LY.radar.x,LY.radar.y,r+4,0,TAU);c.fill();c.stroke();
   c.strokeStyle='#1d3d33';c.lineWidth=1;for(const k of [.33,.66,1]){c.beginPath();c.arc(LY.radar.x,LY.radar.y,r*k,0,TAU);c.stroke()}
+  // Varoittimen runko: renkaat ja 30° jaot (kiinteä, piirretään kerran)
+  const V=LY.rwr;c.fillStyle='#120d0b';c.strokeStyle='#4a545e';c.lineWidth=3;c.beginPath();c.arc(V.x,V.y,V.r+4,0,TAU);c.fill();c.stroke();
+  c.strokeStyle='#3d2a1d';c.lineWidth=1;for(const k of [.33,.66,1]){c.beginPath();c.arc(V.x,V.y,V.r*k,0,TAU);c.stroke()}
+  for(let i=0;i<12;i++){const a=i*PI/6;c.beginPath();c.moveTo(V.x+Math.sin(a)*V.r*.9,V.y-Math.cos(a)*V.r*.9);c.lineTo(V.x+Math.sin(a)*V.r,V.y-Math.cos(a)*V.r);c.stroke()}
+  c.beginPath();c.moveTo(V.x-5,V.y);c.lineTo(V.x+5,V.y);c.moveTo(V.x,V.y-5);c.lineTo(V.x,V.y+5);c.stroke();
 }
 function resize(){
   W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,2);
@@ -1371,7 +1414,8 @@ function drawHUD(dt){
   c.textAlign='center';c.font=FONT(12);
   for(const [t,r] of pic){if(!t.alive||r.fake)continue;
     const isT=t===p.target;
-    if(r.lvl>=2){tCenter(t,_a);const s=project(_a);if(!s)continue;const d=_a.distanceTo(camera.position),sz=clamp(2600/d*t.T.s,10,90);
+    if(r.lvl>=2){const own=p.know.get(t);tCenter(t,_a);if(!(own&&own.vis>=1))_a.set(r.x,_a.y,r.z);   // ilman selvää näköä merkki arvioidussa paikassa
+      const s=project(_a);if(!s)continue;const d=_a.distanceTo(camera.position),sz=clamp(2600/d*t.T.s,10,90);
       if(isT){const lk=isLocked(p)&&p.lock.t===t;c.strokeStyle=lk?HC.bad:HC.warn;c.lineWidth=2;brackets(c,s.x,s.y,sz);
         if(p.lock.t===t&&!lk){c.beginPath();c.arc(s.x,s.y,sz+8,-PI/2,-PI/2+TAU*p.lock.time/SENS.lockT);c.stroke()}
         c.fillStyle=c.strokeStyle;c.fillText(`${r.lvl>=3?t.name:'Tunnistamaton'} ${Math.round(d)} m${lk?' · LUKITTU':''}`,s.x,s.y-sz-8)}
@@ -1392,8 +1436,6 @@ function drawHUD(dt){
   if(optOf&&optT>.15){c.strokeStyle=HC.hud;c.lineWidth=3;c.beginPath();c.arc(cx,cy,22,-PI/2,-PI/2+TAU*optT/optNeed);c.stroke();
     c.font=FONT(11);c.textAlign='center';c.fillStyle=HC.hud;c.fillText('OPTINEN TUNNISTUS',cx,cy-30)}
   if(hurtT>0){c.strokeStyle=`rgba(255,70,40,${hurtT})`;c.lineWidth=6;const a=-hurtDir-PI/2;c.beginPath();c.arc(cx,cy,110,a-.35,a+.35);c.stroke()}
-  c.fillStyle=c.strokeStyle=HC.warn;c.lineWidth=1.5;for(const o of TH.paint){const a=-angDiff(fy,angTo(p.pos,o.pos))-PI/2;c.save();c.translate(cx+Math.cos(a)*126,cy+Math.sin(a)*126);c.rotate(a+PI/2);c.beginPath();c.moveTo(0,-6);c.lineTo(6,5);c.lineTo(-6,5);c.closePath();o.paints?c.fill():c.stroke();c.restore()}   // täysi = tutka havaitsee, ontto = etsii
-  c.fillStyle=HC.bad;for(const M of TH.msl){const a=-angDiff(fy,angTo(p.pos,M.m.position))-PI/2;c.save();c.translate(cx+Math.cos(a)*96,cy+Math.sin(a)*96);c.rotate(a+PI/2);c.beginPath();c.moveTo(0,-10);c.lineTo(8,6);c.lineTo(-8,6);c.fill();c.restore()}
   c.strokeStyle=HC.dim;c.lineWidth=2;c.beginPath();c.arc(cx,cy+70,18,PI*1.15,PI*1.85);c.stroke();
   c.strokeStyle=HC.hud;c.beginPath();c.moveTo(cx,cy+70);const la=-PI/2+p.twist;c.lineTo(cx+Math.cos(la)*22,cy+70+Math.sin(la)*22);c.stroke();
   // Osumapalaute
@@ -1422,6 +1464,7 @@ function drawHUD(dt){
   else if(p.heat>80&&blink)warns.push(['LÄMPÖ KRIITTINEN',HC.bad]);
   c.font=FONT(18);warns.forEach(([t,col],i)=>{c.fillStyle=col;c.fillText(t,cx,ty+66+i*22)});
   drawRadar(c,p,fy,pic,dead);
+  drawRWR(c,p,fy,blink);
   drawLeftPanel(c,p);
   drawRightPanel(c,p);
   // Siipimiehet (vasen yläkulma)
@@ -1465,6 +1508,7 @@ function drawRadar(c,p,fy,pic,dead){
       c.strokeStyle='rgba(255,204,51,.7)';c.setLineDash([5,4]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([]);continue}
     const q=toR(r.x,r.z);if(q.d>range*1.05)continue;
     if(r.lvl>=2&&r.vx!==undefined){const v=toR(r.x+r.vx*6,r.z+r.vz*6);c.strokeStyle=HC.bad;c.lineWidth=1;c.beginPath();c.moveTo(q.x,q.y);c.lineTo(v.x,v.y);c.stroke()}   // nopeusvektori 6 s eteenpäin
+    if(r.lvl>=2&&r.err>12){c.strokeStyle='rgba(255,90,61,.45)';c.beginPath();c.arc(q.x,q.y,r.err/range*rr,0,TAU);c.stroke()}   // epävarmuus
     if(r.lvl>=2){c.fillStyle=HC.bad;c.strokeStyle=HC.bad;c.beginPath();c.moveTo(q.x,q.y-5);c.lineTo(q.x+4,q.y+4);c.lineTo(q.x-4,q.y+4);c.closePath();r.lvl>=3?c.fill():c.stroke()}
     else{c.strokeStyle=r.lvl===1?HC.warn:HC.ghost;c.setLineDash([3,3]);c.beginPath();c.arc(q.x,q.y,Math.max(4,r.err/range*rr),0,TAU);c.stroke();c.setLineDash([]);
       c.fillStyle=c.strokeStyle;c.font=FONT(10);c.textAlign='center';c.fillText('?',q.x,q.y+4)}
@@ -1473,9 +1517,25 @@ function drawRadar(c,p,fy,pic,dead){
   {const q=toR(zoneMesh.position.x,zoneMesh.position.z);c.strokeStyle=HC.dim;c.setLineDash([2,3]);c.beginPath();c.arc(q.x,q.y,Math.max(3,ALERT.zoneR/range*rr),0,TAU);c.stroke();c.setLineDash([])}
   for(const d of decoys){if(!d.alive||d.team!=='blue')continue;const q=toR(d.pos.x,d.pos.z);c.strokeStyle=HC.hud;diamond(c,q.x,q.y,4);c.stroke()}
   c.restore();
-  c.fillStyle=HC.warn;for(const o of TH.paint){const df=angDiff(fy,angTo(p.pos,o.pos));c.beginPath();c.arc(R.x-Math.sin(df)*(rr+1),R.y-Math.cos(df)*(rr+1),3,0,TAU);c.fill()}
   c.fillStyle=HC.hud;c.beginPath();c.moveTo(R.x,R.y-5);c.lineTo(R.x+4,R.y+4);c.lineTo(R.x-4,R.y+4);c.fill();
   c.font=FONT(10);c.textAlign='center';c.fillStyle=radarActive(p)?HC.hud:HC.dim;c.fillText(dead?'EI VIRTAA':radarActive(p)?'AKTIIVI':'PASSIIVI',R.x,R.y+rr-6);
+}
+// Varoitin: ylös = torson suunta. Lämpö = reunalta keskustaa kohti kasvava sektori (leveys = suuntiman epävarmuus).
+// Tutka = symboli suuntimalla, voimakkaampi lähempänä keskustaa; kaari näyttää epävarmuuden. Lukitus punaisena, ohjus vilkkuu
+function drawRWR(c,p,fy,blink){
+  const V=LY.rwr,R=V.r,ang=b=>-angDiff(fy,b)-PI/2, now=gameT;
+  c.save();c.beginPath();c.arc(V.x,V.y,R,0,TAU);c.clip();
+  for(const [t,k] of PT.ir){const a=ang(k.b),len=clamp(k.str/RWR.irFull,.08,.9),fade=clamp(1-(now-k.seen)/RWR.lost,0,1);
+    c.fillStyle=`rgba(255,150,60,${.5*fade})`;c.beginPath();c.arc(V.x,V.y,R,a-k.err,a+k.err);c.arc(V.x,V.y,R*(1-len),a+k.err,a-k.err,true);c.closePath();c.fill()}
+  c.restore();
+  c.font=FONT(10);c.textAlign='center';c.textBaseline='middle';c.lineWidth=1.5;
+  for(const [t,k] of PT.rad){if(now-k.seen>1)continue;const a=ang(k.b),rad=R*clamp(1-Math.log2(Math.max(1,k.str))/RWR.span,.14,.9),x=V.x+Math.cos(a)*rad,y=V.y+Math.sin(a)*rad;
+    const col=k.lock?HC.bad:HC.warn;c.strokeStyle=c.fillStyle=col;
+    c.globalAlpha=.4;c.beginPath();c.arc(V.x,V.y,rad,a-k.err,a+k.err);c.stroke();c.globalAlpha=1;
+    if(!k.lock||blink){c.fillText('T',x,y);if(k.lock){c.beginPath();c.arc(x,y,7,0,TAU);c.stroke()}}}
+  for(const M of TH.msl){const a=ang(Math.round(angTo(p.pos,M.m.position)/(PI/4))*PI/4),d=M.m.position.distanceTo(p.pos),rad=R*clamp(d/600,.15,.9);   // ohjusvaroitin: suunta 45° tarkkuudella
+    if(blink){c.fillStyle=HC.bad;c.fillText('M',V.x+Math.cos(a)*rad,V.y+Math.sin(a)*rad)}}
+  c.textBaseline='alphabetic';c.fillStyle=HC.dim;c.fillText('VAROITIN',V.x,V.y+R-6);
 }
 const SIG_BARS=[['TUT','radar',1.7],['IR','ir',1],['NÄK','vis',1.5],['ÄÄNI','snd',1.5],['EM','em',2.6]];
 function drawLeftPanel(c,p){
@@ -1587,7 +1647,7 @@ function frameLoop(now){
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
 resize(); requestAnimationFrame(frameLoop);
-window.__rp={mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+window.__rp={mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>

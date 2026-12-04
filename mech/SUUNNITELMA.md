@@ -354,6 +354,14 @@ Seuraus: vihollisen kylkeen tai taakse hiipiminen antaa useita sekunteja lisäai
 - Rajoitukset: vähintään 4 s kaikkien lähetysten välissä ja 10 s saman lähettäjän; hälytys- ja tappioilmoitukset ohittavat tauot.
 - Testattu: 400 m selvä ja suuntima, 900 m katkonainen ja suuntima, 1 500 m ei mitään, sammutettuna ei mitään.
 
+### Epätarkkuus, tutka- ja lämpövaroitin (v0.4.5)
+- **Seurannan virhe** (`TRK`): seurattu kohde (taso 2+) ei ole enää tarkka. Tutkaseurannassa suuntimavirhe on aluksi noin 3° ja etäisyysvirhe 6 %; näköseurannassa suunta on tarkempi (1°) mutta etäisyys huonompi (18 %). Virhe kulkee hitaasti satunnaisesti ja puoliintuu noin 3 sekunnin seurannalla. Tutkanäytössä kohteen ympärillä on epävarmuusympyrä, ja ilman selvää näköyhteyttä HUD-merkki piirretään arvioituun paikkaan.
+- **Varoitin on oma mittarinsa** tutkan oikealla puolella, ja ylös on torson suunta. Vanhat tarkat suuntanuolet tähtäimen ympäriltä ja tutkan reunalta poistettiin.
+  - **Tutkat**: symboli T suuntimalla. Mitä voimakkaampi signaali, sitä lähempänä keskustaa (log-asteikko), eli etäisyyttä ei voi lukea suoraan, koska tutkan teho ja suunta vaikuttavat. Kaari symbolin kohdalla näyttää suuntiman epävarmuuden. Lukitus punaisena vilkkuvana ympyränä.
+  - **Lämpö**: oman passiivisen IR-sensorin havaitsemat lämpölähteet sektoripalkkina reunalta keskustaa kohti; pituus kertoo voimakkuuden ja leveys suuntiman epävarmuuden.
+  - **Ohjukset**: M vilkkuu 45° tarkkuudella suunnassa, matka karkeasti säteessä.
+- **Kolmiomittaus** (`RWR`): suuntiman virhe on alussa 26° (tutka) tai 34° (lämpö). Se pienenee ajan myötä hitaasti ja nopeasti, kun oma robotti liikkuu sivuttain suuntimaan nähden. Mitattu: tutka 25° → 20° paikallaan → 12° sivuttain liikkuen; lämpö 33° → 26° → 16°. Seuranta katoaa 4 s kuluttua.
+
 Hiottavaa: epäilyn nopeus (harjanteella seisova vartija näkee 200 metristä hiljaisessa tilassa olevan robotin parissa sekunnissa), siipimiesten hiiviskely (pysyvät muodostelmassa ja paljastavat helposti), partioreittien sijoittelu maaston mukaan.
 
 ### Toteutusjärjestys (rautalanka)
