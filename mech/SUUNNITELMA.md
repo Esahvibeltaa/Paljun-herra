@@ -340,6 +340,12 @@ Seuraus: vihollisen kylkeen tai taakse hiipiminen antaa useita sekunteja lisäai
 - Vaurioitunut robotti (osa tuhottu tai keskitorso alle 35 %) kipinöi ajoittain sähköisesti (`damageSparks`).
 - Uudet äänet: ping, clang, crunch, zap, sizzle, squelch. Hiukkaspooli kasvatettiin 2 600:aan.
 
+### Kävelyn massa ja inertia (v0.4.3)
+- Rungoilla on massa (`TYPES.mass`): Hukka 30 t, Kuiskaaja 40 t, Vartija 50 t, Karhu 55 t, Jätti 85 t. Kiihtyvyydet jaetaan massakertoimella (massa/50).
+- **Kiihdytys** 5 m/s² ja **jarrutus** 7 m/s² Vartijalla: täyteen vauhtiin noin 3 s, Jätillä yli 5 s. **Kääntyminen** on myös inertiaalinen: ohjain antaa halutun kääntönopeuden ja massa hidastaa muutosta (Vartija noin 0,5 s täyteen kääntönopeuteen). Tekoäly hidastaa käännöstä ennen tavoitesuuntaa, ettei heilahda yli.
+- **Rinteet**: ylämäki hidastaa (korkeusero 4 m matkalla × `slope`), alamäki kiihdyttää hieman (enintään +12 %).
+- **Ohjaamon jousi** (`WALK`, `CAM`): askeleen isku painaa ohjaamoa alas ja nyökäyttää, ja jousi-vaimennin palauttaa sen. Painonsiirto jalalta toiselle heiluttaa ohjaamoa sivuttain, kiihdytys painaa nokkaa ylös ja jarrutus alas, ja kaarteessa ohjaamo kallistuu. Raskaampi runko iskee kovemmin. Askelääneen tuli ohjaamon kolahdus.
+
 Hiottavaa: epäilyn nopeus (harjanteella seisova vartija näkee 200 metristä hiljaisessa tilassa olevan robotin parissa sekunnissa), siipimiesten hiiviskely (pysyvät muodostelmassa ja paljastavat helposti), partioreittien sijoittelu maaston mukaan.
 
 ### Toteutusjärjestys (rautalanka)

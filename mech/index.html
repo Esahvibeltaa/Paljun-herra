@@ -118,11 +118,11 @@ const TRANSFER={hd:'ct',lt:'ct',rt:'ct',la:'lt',ra:'rt',ll:'ct',rl:'ct',ct:'ct'}
 const FIXED_COMPS={hd:['sensors'],ct:['reactor','gyro'],rt:['heatsink'],ll:['actuator'],rl:['actuator']};
 const COMP_NAME={sensors:'sensorit',reactor:'reaktori',gyro:'gyroskooppi',ecm:'ECM-lähetin',heatsink:'jäähdytin',actuator:'toimilaite',ammo:'ammusvarasto'};
 const TYPES={
-  vartija:{name:'Vartija',legs:'human',s:1,speed:17,turn:1.3,armor:1,struct:1,armorType:'komposiitti',rcs:1,radar:true,ecm:true,guns:[['laser','la'],['ac','ra'],['mslR','lt'],['mslI','rt']],range:260,acc:.75},
-  hukka:{name:'Hukka',legs:'bird',s:.8,speed:24,turn:2,armor:.55,struct:.6,armorType:'komposiitti',rcs:.55,radar:false,ecm:false,guns:[['laser','la'],['laser','ra']],range:160,acc:.6},
-  karhu:{name:'Karhu',legs:'human',s:1,speed:15,turn:1.2,armor:.9,struct:.9,armorType:'reaktiivinen',rcs:1,radar:true,ecm:false,guns:[['laser','la'],['ac','ra'],['mslR','lt']],range:260,acc:.6},
-  kuiskaaja:{name:'Kuiskaaja',legs:'bird',s:.9,speed:19,turn:1.6,armor:.7,struct:.75,armorType:'ablatiivinen',rcs:.8,radar:true,ecm:true,ecmOn:true,guns:[['laser','la'],['mslR','rt']],range:320,acc:.6},
-  jatti:{name:'Jätti',legs:'human',s:1.3,speed:10,turn:.8,armor:1.4,struct:1.5,armorType:'reaktiivinen',rcs:1.7,radar:true,ecm:false,guns:[['laser','la'],['ac','ra'],['mslI','lt'],['mslR','rt']],range:320,acc:.65}
+  vartija:{mass:50,name:'Vartija',legs:'human',s:1,speed:17,turn:1.3,armor:1,struct:1,armorType:'komposiitti',rcs:1,radar:true,ecm:true,guns:[['laser','la'],['ac','ra'],['mslR','lt'],['mslI','rt']],range:260,acc:.75},
+  hukka:{mass:30,name:'Hukka',legs:'bird',s:.8,speed:24,turn:2,armor:.55,struct:.6,armorType:'komposiitti',rcs:.55,radar:false,ecm:false,guns:[['laser','la'],['laser','ra']],range:160,acc:.6},
+  karhu:{mass:55,name:'Karhu',legs:'human',s:1,speed:15,turn:1.2,armor:.9,struct:.9,armorType:'reaktiivinen',rcs:1,radar:true,ecm:false,guns:[['laser','la'],['ac','ra'],['mslR','lt']],range:260,acc:.6},
+  kuiskaaja:{mass:40,name:'Kuiskaaja',legs:'bird',s:.9,speed:19,turn:1.6,armor:.7,struct:.75,armorType:'ablatiivinen',rcs:.8,radar:true,ecm:true,ecmOn:true,guns:[['laser','la'],['mslR','rt']],range:320,acc:.6},
+  jatti:{mass:85,name:'Jätti',legs:'human',s:1.3,speed:10,turn:.8,armor:1.4,struct:1.5,armorType:'reaktiivinen',rcs:1.7,radar:true,ecm:false,guns:[['laser','la'],['ac','ra'],['mslI','lt'],['mslR','rt']],range:320,acc:.65}
 };
 // Sensorit: kantama metreinä signaalille 1. burn = läpäisyetäisyys häirintää vastaan, escort = suojahäirinnän säde
 // Pulssi-Doppler-tutka: kohde erottuu maavälkkeestä säteittäisen nopeutensa avulla.
@@ -140,6 +140,10 @@ const COVER_CELL=40,COVER_N=Math.ceil(WORLD.size/COVER_CELL);   // metsän peitt
 const GAZE={half:PI/8,pattern:[0,-1,0,1,0,-2,0,2,0,-3,0,3,0,4],dwell:.5,peri:.2,move:.3,near:60,track:3,detT:.8,idT:2.5,decay:.1};
 // Optinen tunnistus: kohde tähtäimessä t·(d/ref)/sumu sekuntia → taso 3 ilman lähetystä. range = suurin matka (m)
 const OPT={range:650,t:1.2,ref:200};
+// Kävelyn massa ja inertia. Kiihtyvyydet skaalautuvat massalla (mass/50 t). acc/brake = nopeuden muutos (m/s²), turnAcc = kääntymisnopeuden
+// muutos (rad/s²), slope = ylämäen hidastus (korkeusero/matka), camK/camC = ohjaamon jousi ja vaimennus, kick = askeleen isku,
+// nod = askeleen nyökkäys, sway = painonsiirto sivulle (m), tilt = kiihdytyksen kallistus, lean = kaarrekallistus
+const WALK={acc:5,brake:7,turnAcc:2.4,slope:2.2,camK:70,camC:10,kick:2.6,nod:.35,sway:.18,tilt:.012,lean:.006};
 const RESTART=6;                                                     // käynnistysaika sammutuksesta (s)
 const CM={chaff:6,flare:6,decoy:2,chaffP:.7,flareP:.75,decoyT:30};   // vastatoimien määrät ja harhautustodennäköisyydet
 const PAL={
@@ -422,7 +426,7 @@ function sfx(kind,pos,vol=1){
   if(kind==='laser'){env(.18,.22);osc('sawtooth',1500,260,.22)}
   else if(kind==='missile'){env(.35,.5,.02);noise('bandpass',1400,.5,1.5).frequency.exponentialRampToValueAtTime(500,now+.5)}
   else if(kind==='boom'){env(.9,1.4,.01);noise('lowpass',700,1.4).frequency.exponentialRampToValueAtTime(60,now+1.3);osc('sine',90,30,.8)}
-  else if(kind==='step'){env(.5,.3,.01);osc('sine',62,32,.3)}
+  else if(kind==='step'){env(.55,.4,.01);osc('sine',58,28,.38);noise('lowpass',380,.25,1.5)}   // jalan isku ja ohjaamon kolahdus
   else if(kind==='hit'){env(.5,.35,.002);noise('highpass',1800,.2);osc('square',220,90,.25)}
   else if(kind==='beep'){env(.12,.12);osc('square',880,880,.1)}
   else if(kind==='warn'){env(.14,.09);osc('square',1320,1320,.08)}
@@ -453,7 +457,7 @@ function makeMech(typeKey,team,x,z,yaw,name,col){
   const T=TYPES[typeKey],C=PAL[team],L=HIP[T.legs],s=T.s,bird=T.legs==='bird';
   const m={id:++idSeq,T,team,name,col,pos:new THREE.Vector3(x,hAt(x,z),z),yaw,twist:0,pitch:0,speed:0,throttle:0,heat:0,phase:0,alive:true,
     locs:{},meshes:{},guns:[],muz:{},arm:{},target:null,hitFlash:0,smokeT:0,kills:0,dmgMul:team==='red'?.7:.85,acc:T.acc,deadT:0,
-    ided:new Set(),sparkT:1,cueA:0,cueT:-1,mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
+    ided:new Set(),sparkT:1,yawV:0,turnCmd:0,accel:0,cueA:0,cueT:-1,mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
     sig:{radar:0,ir:0,vis:0,snd:0,em:0},know:new Map(),lock:{t:null,time:0},linkOk:true,paints:false,
     cm:{chaff:CM.chaff,flare:CM.flare,decoy:CM.decoy},sensMul:1,coolMul:1,heatMul:1,legMul:1,sway:0,hasEcm:T.ecm,
     ai:{route:null,ri:0,post:null,beamT:0,beamFrom:null,ffT:0,t:rnd(1),strafe:rnd()<.5?1:-1,order:'free',hold:null,hurtT:0,cmT:0,cmKind:null,wp:null,inv:null,silent:false,hitT:-9,ecmT:0,spotT:0}};
@@ -926,10 +930,14 @@ function moveMech(m,dt){
     if(m.deadT<14&&(m.smokeT-=dt)<=0){m.smokeT=.12;center(m,_a);emit(_a.x+rnd(-2,2),_a.y,_a.z+rnd(-2,2),rnd(-1,1),rnd(5,9),rnd(-1,1),2.5,3,10,0x3a3430,0x7a7068,-.5,.6,.7)}
     return;
   }
-  const maxS=T.speed*m.legMul*MODES[m.mode].speed*(m.restartT>0?0:1);
-  const want=clamp(m.throttle,-.4,1)*maxS;
-  m.speed=approach(m.speed,want,(Math.abs(want)>Math.abs(m.speed)?9:14)*dt);
-  const fx=Math.sin(m.yaw),fz=Math.cos(m.yaw);
+  const maxS=T.speed*m.legMul*MODES[m.mode].speed*(m.restartT>0?0:1), mf=T.mass/50;
+  let fx=Math.sin(m.yaw),fz=Math.cos(m.yaw);
+  const slope=(hAt(m.pos.x+fx*4*Math.sign(m.speed||1),m.pos.z+fz*4*Math.sign(m.speed||1))-m.pos.y)/4;     // ylämäki hidastaa, alamäki vähän kiihdyttää
+  const want=clamp(m.throttle,-.4,1)*maxS*clamp(1-slope*WALK.slope,.45,1.12);
+  const v0=m.speed; m.speed=approach(m.speed,want,(Math.abs(want)>Math.abs(m.speed)?WALK.acc:WALK.brake)/mf*dt);
+  m.accel=(m.speed-v0)/Math.max(dt,1e-3);
+  // Kääntyminen: ohjain antaa halutun kääntönopeuden, massa hidastaa sen muutosta
+  m.yawV=approach(m.yawV,m.turnCmd,WALK.turnAcc/mf*dt); m.yaw+=m.yawV*dt; fx=Math.sin(m.yaw);fz=Math.cos(m.yaw);
   m.pos.x+=fx*m.speed*dt; m.pos.z+=fz*m.speed*dt;
   const R=3.6*s;
   for(const c of colliders){const dx=m.pos.x-c.x,dz=m.pos.z-c.z,rr=c.r+R,d2=dx*dx+dz*dz;if(d2<rr*rr&&d2>1e-4){const d=Math.sqrt(d2),k=(rr-d)/d;m.pos.x+=dx*k;m.pos.z+=dz*k}}
@@ -951,7 +959,7 @@ function moveMech(m,dt){
   m.root.position.copy(m.pos); m.root.rotation.y=m.yaw; m.torso.rotation.y=m.twist;
   for(const loc of ['la','ra'])m['aim_'+loc].rotation.x=-m.pitch;
   if(step&&sr>.2){
-    if(m===player)sfx('step',null,.6*sr); else if(rnd()<.5)sfx('step',m.pos,.5);
+    if(m===player){sfx('step',null,.6*sr);camKick(sr*(.6+.4*mf))} else if(rnd()<.5)sfx('step',m.pos,.5);
     if(m.pos.distanceToSquared(player.pos)<300*300)for(let i=0;i<4;i++)emit(m.pos.x+rnd(-3,3),m.pos.y+.5,m.pos.z+rnd(-3,3),rnd(-3,3),rnd(1,3),rnd(-3,3),1,2,5,0x9a8a70,0x9a8a70,0,1,.45);
   }
   if(m.alive)damageSparks(m,dt);
@@ -974,9 +982,9 @@ function steer(m,gx,gz,dt,arrive){
   let vx=gx-m.pos.x,vz=gz-m.pos.z; const dist=Math.hypot(vx,vz);
   for(const c of colliders){const dx=m.pos.x-c.x,dz=m.pos.z-c.z,d=Math.hypot(dx,dz),r=c.r+14;if(d<r){vx+=dx/d*(r-d)*3;vz+=dz/d*(r-d)*3}}
   for(const o of mechs){if(o===m||!o.alive)continue;const dx=m.pos.x-o.pos.x,dz=m.pos.z-o.pos.z,d=Math.hypot(dx,dz);if(d<22&&d>.01){vx+=dx/d*(22-d)*2;vz+=dz/d*(22-d)*2}}
-  const dy=angDiff(m.yaw,Math.atan2(vx,vz)), tr=m.T.turn*m.legMul**.5*dt;
-  if(dist>arrive){m.yaw+=clamp(dy,-tr,tr); m.throttle=(Math.abs(dy)>1.2?.25:1)*Math.min(1,dist/50)}
-  else m.throttle=0;
+  const dy=angDiff(m.yaw,Math.atan2(vx,vz)), tr=m.T.turn*m.legMul**.5;
+  if(dist>arrive){m.turnCmd=clamp(dy*2,-1,1)*tr; m.throttle=(Math.abs(dy)>1.2?.25:1)*Math.min(1,dist/50)}   // hidastaa ennen suuntaa, ettei heilahda yli
+  else{m.throttle=0;m.turnCmd=0}
   return dist;
 }
 const _tc=new THREE.Vector3(),_sc=new THREE.Vector3(),_aim=new THREE.Vector3();
@@ -1047,8 +1055,7 @@ function playerUpdate(dt){
   if(keys.KeyW)p.throttle=Math.min(1,p.throttle+dt*.9);
   if(keys.KeyS)p.throttle=Math.max(-.4,p.throttle-dt*.9);
   if(keys.KeyX)p.throttle=0;
-  const tr=p.T.turn*p.legMul**.5*dt*(dead?0:1);
-  if(keys.KeyA)p.yaw+=tr; if(keys.KeyD)p.yaw-=tr;
+  p.turnCmd=((keys.KeyA?1:0)-(keys.KeyD?1:0))*p.T.turn*p.legMul**.5*(dead?0:1);
   if(locked){p.twist-=mouse.dx*.0022;p.pitch-=mouse.dy*.0022}
   else{ // ilman hiirilukkoa: hiiren etäisyys keskeltä kääntää
     const ox=(mouse.x-W/2)/(W/2),oy=(mouse.y-H*.42)/(H/2),dz=.12;
@@ -1251,12 +1258,20 @@ function finish(res){
 }
 
 // ---------- Kamera ----------
+// Ohjaamon jousi: askeleen isku painaa ohjaamoa alas ja nyökäyttää, jousi palauttaa (massan tuntu ilman satunnaisheiluntaa)
+const CAM={y:0,vy:0,n:0,vn:0,tilt:0,lean:0};
+function camKick(k){CAM.vy-=WALK.kick*k;CAM.vn-=WALK.nod*k}
 function updateCamera(dt){
-  const p=player,s=p.T.s,fy=p.yaw+p.twist,bob=Math.abs(Math.sin(p.phase))*.45*Math.min(1,Math.abs(p.speed)/12);
+  const p=player,s=p.T.s,fy=p.yaw+p.twist,sr=Math.min(1,Math.abs(p.speed)/12),h=Math.min(dt,.033);
   shake=Math.max(0,shake-dt*2.5);
+  CAM.vy+=(-WALK.camK*CAM.y-WALK.camC*CAM.vy)*h; CAM.y+=CAM.vy*h;
+  CAM.vn+=(-WALK.camK*CAM.n-WALK.camC*CAM.vn)*h; CAM.n+=CAM.vn*h;
+  CAM.tilt=approach(CAM.tilt,clamp(p.accel*WALK.tilt,-.05,.05),dt*.4);                 // kiihdytys painaa taakse, jarrutus eteen
+  CAM.lean=approach(CAM.lean,clamp(-p.yawV*p.speed*WALK.lean,-.06,.06),dt*.3);           // kaarteessa kallistus ulospäin
   if(p.alive){
-    camera.position.set(p.pos.x+Math.sin(fy)*1.8*s,p.torso.position.y*s+p.pos.y+4*s-bob,p.pos.z+Math.cos(fy)*1.8*s);
-    camera.rotation.set(p.pitch+rnd(-1,1)*shake*.02,fy+PI+rnd(-1,1)*shake*.02,Math.sin(p.phase)*.006);
+    const sway=Math.sin(p.phase)*WALK.sway*sr, rx=Math.cos(fy), rz=-Math.sin(fy);       // painonsiirto jalalta toiselle
+    camera.position.set(p.pos.x+Math.sin(fy)*1.8*s+rx*sway,p.torso.position.y*s+p.pos.y+4*s+CAM.y,p.pos.z+Math.cos(fy)*1.8*s+rz*sway);
+    camera.rotation.set(p.pitch+CAM.n*.1+CAM.tilt+rnd(-1,1)*shake*.02,fy+PI+rnd(-1,1)*shake*.02,Math.sin(p.phase)*.01*sr+CAM.lean);
   }else{camera.position.y+=dt*Math.max(0,8-p.deadT*3);camera.rotation.x=approach(camera.rotation.x,-.9,dt*.8)}
   sky.position.copy(camera.position); sunDisc.position.copy(camera.position).addScaledVector(sunDir,2800); sunDisc.lookAt(camera.position);
   sun.position.copy(p.pos).addScaledVector(sunDir,400); sun.target.position.copy(p.pos);
