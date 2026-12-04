@@ -332,6 +332,14 @@ Mitattu (Karhu paikallaan, Vartija taistelutilassa, paikallaan):
 
 Seuraus: vihollisen kylkeen tai taakse hiipiminen antaa useita sekunteja lisäaikaa, ja liike paljastaa reunanäölle.
 
+### Radiopuhe ja osumatehosteet (v0.4.2)
+- **Radiopuhe englanniksi** selaimen puhesynteesillä (Web Speech API, toimii myös Questin selaimessa). Jokaisella lähettäjällä on oma sävelkorkeus, puhetahti ja toivottu murre (`VOICE`): Kuikka kirkas ja nuori (en-US), Ahma nopea ja innokas (en-AU), Routa matala ja rauhallinen (en-GB), komento arvokas (en-GB). Jos murretta ei löydy, valitaan eri ääni kuin muilla.
+- Oma jono: korkeintaan 2 odottavaa viestiä, vanhin pilotin viesti putoaa ja komennon viesti säilyy. Puheen ajan soi radiokohina, ja lopuksi kuuluu kuittausnaksaus. Vahtikoira estää jumiutumisen, jos selain ei kerro puheen loppuneen. N kytkee puheen päälle tai pois, ja tauko pysäyttää puheen.
+- Ajotietokoneen ilmoitukset pysyvät suomeksi tekstinä (käyttöliittymä), ja radio on englanniksi.
+- **Osumatehosteet** (`hitFx`): kimmoke = kapea valkoinen kipinäsuihku heijastussuuntaan ja kilahdus; ei läpäisyä = laaja kipinäsuihku, panssarisirpaleet ja kolahdus; läpäisy = sula metalli ja savu ulospäin pinnasta ja rusahdus; kriittinen = lisäksi siniset sähkökipinät. Laser kuumentaa osumapisteen hehkuvaksi, valuttaa sulaa ja nostaa kuumuuden savua.
+- Vaurioitunut robotti (osa tuhottu tai keskitorso alle 35 %) kipinöi ajoittain sähköisesti (`damageSparks`).
+- Uudet äänet: ping, clang, crunch, zap, sizzle, squelch. Hiukkaspooli kasvatettiin 2 600:aan.
+
 Hiottavaa: epäilyn nopeus (harjanteella seisova vartija näkee 200 metristä hiljaisessa tilassa olevan robotin parissa sekunnissa), siipimiesten hiiviskely (pysyvät muodostelmassa ja paljastavat helposti), partioreittien sijoittelu maaston mukaan.
 
 ### Toteutusjärjestys (rautalanka)

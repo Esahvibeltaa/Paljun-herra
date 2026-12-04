@@ -56,6 +56,7 @@ button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
     <b>Z</b><span>tehotila: taistelu → hiljainen → sammutus → käynnistys</span>
     <b>Q / E / B</b><span>silppu / soihdut / harhamajakka</span>
     <b>1 2 3 4 5</b><span>siipimiehille: hyökkää kohteeseeni · muodostelmaan · asema · vapaa tuli · hiljaisuus</span>
+    <b>N</b><span>pilottien radiopuhe (englanniksi) päälle / pois</span>
     <b>F2</b><span>rautalankanäkymä: signaalit ja havaintotasot</span>
     <b>Esc</b><span>tauko</span>
   </div>
@@ -154,31 +155,37 @@ const ALERT={names:['PARTIO','EPÄILY','HÄLYTYS'],cols:['#7dffd8','#ffcc33','#f
 // Tehtävät: groups = partiot (route = reittipisteet) ja vartioasemat (post), obj = tavoitteet (bonus = sivutavoite)
 const MISSIONS={
   recon:{name:'Hiljainen silmä',kind:'Tiedustelu',start:[0,-470],exfil:[0,-500],alert:0,
-    intro:'Vihollinen tuo rintamalle uutta kalustoa harjun pohjoispuolelle. Tunnistakaa vähintään neljä robottia ja tulkaa takaisin. Ette ole täällä tappelemassa.',
+    intro:'Command here. The enemy is moving new hardware north of the ridge. Identify at least four mechs and come home. You are not there to brawl.',
     groups:[{types:['hukka','hukka'],route:[[-300,-60],[260,-30],[320,200],[-260,170]]},
             {types:['karhu','kuiskaaja'],route:[[-360,320],[360,340]]},
             {types:['jatti','karhu'],post:[60,430]}],
     obj:[{kind:'identify',need:4,text:'Tunnista 4 vihollisrobottia'},{kind:'exfil',text:'Palaa poistumisalueelle'},{kind:'undetected',bonus:true,text:'Älä laukaise hälytystä'}]},
   defend:{name:'Laakson pito',kind:'Puolustus',start:[0,-60],exfil:[0,-500],alert:2,waves:WAVES,
-    intro:'Tervetuloa Kaamosharjulle. Vihollinen etsii teitä. Pitäkää laakso, ja pysykää näkymättömissä niin kauan kuin kannattaa.',
+    intro:'Welcome to Kaamos Ridge. The enemy is hunting you. Hold the valley, and stay invisible for as long as it pays.',
     obj:[{kind:'waves',text:'Torju kaikki aallot'},{kind:'wingmen',bonus:true,text:'Kaikki siipimiehet hengissä'}]}
 };
 const OUTCOME={win:'Tehtävä onnistui',retreat:'Vetäydyttiin',lost:'Vartija romutettu'};   // muodostelmapaikat (sivu, taakse)
 const ORDERS={attack:'Hyökkää kohteeseeni',form:'Muodostelmaan',hold:'Pitäkää asema',free:'Vapaa tuli'};
+// Radiolinjat englanniksi (puhutaan ääneen). Huumori kuuluu radioon
 const LINES={
-  attack:['Selvä, otetaan se kiinni!','Kohde nähty. Ruuvataan irti.','Hyökätään! Joku muu siivoaa.'],
-  form:['Tullaan perään, älä jarruta äkkiä.','Muodostelmassa. Hieno takamus sinulla.','Kannoilla ollaan.'],
-  hold:['Pidetään asema. Keitän kahvit sillä aikaa.','Paikallaan kuin kanto.','Selvä, odotellaan.'],
-  free:['Vapaa metsästys, vihdoinkin!','Kaikki on reilua peliä.','Valitaan itse, kiitos.'],
-  silent:['Radiohiljaisuus. Kuiskataan vain.','Tutkat kiinni, hiivitään.','Hiljaa kuin kirkossa.'],
-  loud:['Tutkat päälle, mennään!','Taas saa puhua.','Lähettimet auki.'],
-  spot:['Kontakti!','Tutkalla on jotain.','Näen liikettä.'],
-  locked:['Minuun on lukittu!','Lukitus, heitän silppua!','Joku katsoo minua tutkalla.'],
-  kill:['Yksi vähemmän!','Se meni romuksi.','Hyvää kierrätyspäivää!','Siitä ei jäänyt kuin ruuveja.'],
-  hurt:['Ottaa osumaa, panssari pettää!','Tarvitsen apua, täällä kuumenee!','Ai! Se oli uusi maalipinta.'],
-  ff:['Hei! Minä olen sinun puolellasi!','Tähtää punaisiin, ei minuun!','Kirjoitan tästä palautteen.'],
-  dead:['Lähden... heittoistuimella!','Robotti meni, pilotti jäi. Hyvää jatkoa!','Tämä ei mennyt koulutuksen mukaan!']
+  attack:['Copy, moving in!','Target sighted. Let\'s unbolt it.','Engaging! Somebody else can tidy up.'],
+  form:['Forming up. Don\'t brake suddenly.','On your six. Nice rear armor, by the way.','Right behind you, lead.'],
+  hold:['Holding position. I\'ll put the kettle on.','Holding. Still as a tree stump.','Copy, we wait.'],
+  free:['Weapons free, finally!','Everything is fair game.','We pick our own, thanks.'],
+  silent:['Going quiet. Whispers only.','Radars off, we\'re sneaking.','Quiet as a church.'],
+  loud:['Radars up, let\'s go!','Good, I can talk again.','Emitters hot.'],
+  spot:['Contact!','Got something on sensors.','I see movement.'],
+  locked:['I\'m locked up!','Lock warning, dumping chaff!','Someone\'s painting me.'],
+  kill:['One less!','That one\'s scrap.','Happy recycling day!','Nothing left but bolts.'],
+  hurt:['Taking hits, armor\'s failing!','Need help, it\'s getting hot in here!','Ow! That was fresh paint.'],
+  ff:['Hey! I\'m on your side!','Shoot the red ones, not me!','I\'m filing a complaint.'],
+  dead:['I\'m out... ejecting!','Mech is gone, pilot is fine. Carry on!','This was not in the training manual!']
 };
+// Radiopuhe (puhesynteesi): sävelkorkeus, tahti ja toivottu murre lähettäjittäin, jotta jokainen pilotti kuulostaa omaltaan.
+// queue = jonossa odottavien viestien enimmäismäärä, static = taustakohinan voimakkuus puheen aikana
+const VOICE={Kuikka:{pitch:1.35,rate:1.08,lang:['en-US','en-CA']},Ahma:{pitch:1.05,rate:1.22,lang:['en-AU','en-ZA','en-US']},
+  Routa:{pitch:.7,rate:.9,lang:['en-GB','en-IE']},KOMENTO:{pitch:.8,rate:.96,lang:['en-GB','en-US']}};
+const RADIO={queue:2,static:.035,watchdog:9000};
 
 // ---------- Renderöijä ja kohtaus ----------
 const scene=new THREE.Scene();
@@ -300,7 +307,7 @@ const COVER=new Float32Array(COVER_N*COVER_N).fill(1);   // näkyvän signaalin 
 })();
 
 // ---------- Hiukkaset: yksi Points-olio, kuusikulmaiset litteät hiutaleet ----------
-const PMAX=1800;
+const PMAX=2600;
 const P={pos:new Float32Array(PMAX*3),col:new Float32Array(PMAX*3),size:new Float32Array(PMAX),alpha:new Float32Array(PMAX),
   vel:new Float32Array(PMAX*3),life:new Float32Array(PMAX),max:new Float32Array(PMAX),s0:new Float32Array(PMAX),s1:new Float32Array(PMAX),
   c0:new Float32Array(PMAX*3),c1:new Float32Array(PMAX*3),grav:new Float32Array(PMAX),drag:new Float32Array(PMAX),a0:new Float32Array(PMAX),next:0,live:0};
@@ -351,9 +358,47 @@ function explosion(p,size){
   for(let i=0;i<10*size;i++)emit(p.x,p.y,p.z,rnd(-30,30),rnd(15,40),rnd(-30,30),rnd(1,1.6),1.2,.8,0x2a2622,0x1a1714,40,.3);
 }
 
+// Osumatehosteet. Kipinät lentävät heijastussuuntaan (kimmoke kapeana suihkuna, pysähtynyt osuma laajana), läpäisy sylkee sulaa
+// metallia ja savua, kriittinen osuma sähkökipinöitä. Laser kuumentaa pisteen hehkuvaksi ja valuttaa sulaa. k = määräkerroin
+const _r=new THREE.Vector3();
+const nOf=x=>(x|0)+(rnd()<x%1?1:0);   // murto-osainen määrä satunnaisesti pyöristäen
+function sparks(p,cnt,sp,spread,life,size,c0,c1,grav=30){
+  for(let i=nOf(cnt);i-->0;){const v=sp*rnd(.4,1.2);
+    emit(p.x,p.y,p.z,(_r.x+rnd(-spread,spread))*v,(_r.y+rnd(-spread,spread))*v+rnd(3),(_r.z+rnd(-spread,spread))*v,life*rnd(.5,1.3),size,size*.15,c0,c1,grav,1.2)}
+}
+function hitFx(p,n,dir,res,w,k=1){
+  const dn=dir.x*n.x+dir.y*n.y+dir.z*n.z; _r.copy(dir).addScaledVector(n,-2*dn).normalize();
+  const hard=res==='pen'||res==='crit';
+  if(w.type==='energy'){
+    emit(p.x,p.y,p.z,0,0,0,.12,hard?2.2:1.6,1,0xffffff,0xffa040,0,0);                        // hehkupiste
+    sparks(p,(hard?3:1.5)*k,10,1,.9,1.2,0xfff0b0,0xff5010,22);                                 // sulat pisarat
+    if(rnd()<.35*k)emit(p.x,p.y,p.z,n.x*2,3+rnd(2),n.z*2,1.4,1,5,0x6a625a,0x8a8278,-.5,1,.45);  // kuumuuden savu
+    if(hard&&rnd()<.12*k)sfx('sizzle',p,.4);
+    return;
+  }
+  if(res==='rico'){sparks(p,16*k,70,.18,.35,1.2,0xffffff,0xffc060,12);flash(p,1.2,.07);sfx('ping',p,.7)}
+  else if(res==='nopen'){sparks(p,12*k,30,.75,.45,1.5,0xfff2c0,0xff8030);
+    for(let i=nOf(3*k);i-->0;)emit(p.x,p.y,p.z,n.x*6+rnd(-4,4),rnd(2,6),n.z*6+rnd(-4,4),.8,1.2,3.5,0x9a948c,0x6a6660,6,1.2,.7);   // panssarisirpaleet ja pöly
+    flash(p,1.4,.08);sfx('clang',p,.6)}
+  else{_r.copy(n);                                                                             // läpäisy: sula ja savu ulospäin pinnasta
+    sparks(p,20*k,28,.9,.8,1.9,0xffe080,0xff3a10,18);flash(p,2.4,.12);
+    for(let i=nOf(5*k);i-->0;)emit(p.x,p.y,p.z,n.x*4+rnd(-2,2),rnd(3,7),n.z*4+rnd(-2,2),rnd(1.5,2.5),2,7,0x3a3430,0x6a625a,-.6,.8,.75);
+    if(res==='crit'){sparks(p,14*k,22,1,.5,1.3,0xd8f4ff,0x4aa8ff,8);sfx('zap',p,.7)}
+    sfx('crunch',p,.7)}
+}
+// Vaurioitunut robotti kipinöi ajoittain (rikkinäiset johdot)
+function damageSparks(m,dt){
+  const broken=LOCS.some(k=>m.locs[k].dead)||m.locs.ct.hp<m.locs.ct.max*.35;
+  if(!broken||(m.sparkT-=dt)>0)return;
+  m.sparkT=rnd(.4,2.2); center(m,_a); _a.x+=rnd(-2.5,2.5)*m.T.s;_a.y+=rnd(-2,3)*m.T.s;_a.z+=rnd(-2.5,2.5)*m.T.s;
+  _r.set(rnd(-1,1),rnd(.2,1),rnd(-1,1)).normalize(); sparks(_a,10,16,.8,.4,.7,0xe8f8ff,0x6ab8ff,10);
+  if(m.pos.distanceToSquared(player.pos)<200*200)sfx('zap',_a,.35);
+}
+
 // ---------- Ääni (WebAudio, syntetisoitu) ----------
-let AC=null,master,noiseBuf,ambGain,heatBeepT=0;
+let AC=null,master,noiseBuf,ambGain,radioGain=null,heatBeepT=0;
 // Ääniparametri vaihdetaan vain tällä (ei suoria .value-asetuksia joka kehys)
+const radioStatic=on=>radioGain&&setAP(radioGain.gain,on?RADIO.static:0,.03);
 const setAP=(p,v,t=.08)=>{if(!AC)return;if(p._last===undefined||Math.abs(p._last-v)>1e-3){p._last=v;p.setTargetAtTime(v,AC.currentTime,t)}};
 function initAudio(){
   if(AC)return; try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
@@ -362,6 +407,9 @@ function initAudio(){
   // Ohjaamon humina ja tuuli
   const n=AC.createBufferSource(); n.buffer=noiseBuf; n.loop=true; const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=320;
   ambGain=AC.createGain(); ambGain.gain.value=.05; n.connect(lp).connect(ambGain).connect(master); n.start();
+  // Radiokohina: kaistanpäästö samasta kohinasta, voimakkuus muutetaan vain puheen alkaessa ja loppuessa
+  const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2200; bp.Q.value=.8;
+  radioGain=AC.createGain(); radioGain.gain.value=0; n.connect(bp).connect(radioGain).connect(master);
 }
 const _sp=new THREE.Vector3();
 function sfx(kind,pos,vol=1){
@@ -381,6 +429,12 @@ function sfx(kind,pos,vol=1){
   else if(kind==='cannon'){env(.45,.22,.002);noise('lowpass',2200,.2).frequency.exponentialRampToValueAtTime(300,now+.2);osc('square',140,50,.15)}
   else if(kind==='cm'){env(.3,.3,.005);noise('bandpass',3000,.3,2)}
   else if(kind==='radio'){env(.08,.12);noise('bandpass',2500,.12,4)}
+  else if(kind==='squelch'){env(.1,.18,.003);noise('bandpass',3200,.18,2);osc('square',1800,1800,.04)}
+  else if(kind==='ping'){env(.25,.35,.002);osc('sine',2600,1300,.3);osc('triangle',3900,2100,.2)}
+  else if(kind==='clang'){env(.35,.4,.002);osc('square',310,180,.35);noise('bandpass',1200,.15,3)}
+  else if(kind==='crunch'){env(.6,.45,.002);noise('lowpass',1600,.4).frequency.exponentialRampToValueAtTime(200,now+.4);osc('sawtooth',120,40,.3)}
+  else if(kind==='zap'){env(.18,.25,.002);noise('highpass',4000,.22,1);osc('square',2200,600,.12)}
+  else if(kind==='sizzle'){env(.12,.3,.02);noise('highpass',5000,.3,.7)}
 }
 
 // ---------- Robotit ----------
@@ -399,7 +453,7 @@ function makeMech(typeKey,team,x,z,yaw,name,col){
   const T=TYPES[typeKey],C=PAL[team],L=HIP[T.legs],s=T.s,bird=T.legs==='bird';
   const m={id:++idSeq,T,team,name,col,pos:new THREE.Vector3(x,hAt(x,z),z),yaw,twist:0,pitch:0,speed:0,throttle:0,heat:0,phase:0,alive:true,
     locs:{},meshes:{},guns:[],muz:{},arm:{},target:null,hitFlash:0,smokeT:0,kills:0,dmgMul:team==='red'?.7:.85,acc:T.acc,deadT:0,
-    ided:new Set(),cueA:0,cueT:-1,mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
+    ided:new Set(),sparkT:1,cueA:0,cueT:-1,mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
     sig:{radar:0,ir:0,vis:0,snd:0,em:0},know:new Map(),lock:{t:null,time:0},linkOk:true,paints:false,
     cm:{chaff:CM.chaff,flare:CM.flare,decoy:CM.decoy},sensMul:1,coolMul:1,heatMul:1,legMul:1,sway:0,hasEcm:T.ecm,
     ai:{route:null,ri:0,post:null,beamT:0,beamFrom:null,ffT:0,t:rnd(1),strafe:rnd()<.5?1:-1,order:'free',hold:null,hurtT:0,cmT:0,cmKind:null,wp:null,inv:null,silent:false,hitT:-9,ecmT:0,spotT:0}};
@@ -599,10 +653,11 @@ function updateBeams(dt){
     if(m===player)_a.copy(aimPt); else if(b.t&&b.t.alive)tCenter(b.t,_a).add(b.off); else _a.copy(g.aim);
     _d.subVectors(_a,_o).normalize(); const h=castRay(_o,_d,g.w.range,m);
     _b.copy(_o).addScaledVector(_d,h.dist); showBeam(b.B,_o,_b,PAL[m.team].beam,.65+.35*Math.sin(gameT*70));
-    if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,g.w,step/g.w.dur,m,h.dist);
+    if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,g.w,step/g.w.dur,m,h.dist); hitFx(h.point,h.normal,_d,r.res,g.w,step*20);
       if(m===player){if(!b.res||RES_RANK[r.res]>RES_RANK[b.res])b.res=r.res;if(r.comp)popup('KRIITTINEN: '+r.comp,HC.bad)}}
     else if(h.decoy)destroyDecoy(h.decoy,true);
-    if(h.dist<g.w.range-1&&rnd()<.4)emit(_b.x,_b.y,_b.z,rnd(-10,10),rnd(2,12),rnd(-10,10),rnd(.2,.4),1,.3,0xffffff,PAL[m.team].beam,20,1);
+    if(!h.mech&&h.dist<g.w.range-1){emit(_b.x,_b.y,_b.z,0,0,0,.1,1.4,.8,0xffffff,0xffa040,0,0);   // maa hehkuu ja pölisee
+      if(rnd()<.4)emit(_b.x,_b.y,_b.z,rnd(-3,3),rnd(2,5),rnd(-3,3),1,1,4,0x8a7a60,0x6a5a48,-.3,1,.5)}
   }
 }
 const shellGeo=new THREE.BoxGeometry(.35,.35,5),shellMat=new THREE.MeshBasicMaterial({color:0xffe9a0,fog:false});
@@ -623,7 +678,7 @@ function updateShells(dt){
       _b.copy(p).addScaledVector(_d,h.dist);
       if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,S.w,1,S.owner,S.dist+h.dist);
         if(S.owner===player){stats.hits++;popup(...(r.comp?['KRIITTINEN: '+r.comp,HC.bad]:RES_TXT[r.res]))}
-        const rc=r.res==='rico';for(let i=0;i<(rc?8:5);i++)emit(_b.x,_b.y,_b.z,rnd(-14,14),rnd(2,16),rnd(-14,14),rnd(.15,.35),rc?.9:1.3,.2,rc?0xffffff:0xffd080,0xff7a30,20,1);}
+        hitFx(h.point,h.normal,_d,r.res,S.w,1);}
       else{if(h.decoy)destroyDecoy(h.decoy,true);for(let i=0;i<4;i++)emit(_b.x,_b.y,_b.z,rnd(-5,5),rnd(3,9),rnd(-5,5),.6,1.5,3,0x9a8a70,0x6a5a48,8,1,.6)}
       S.on=false;S.mesh.visible=false;continue;
     }
@@ -678,7 +733,7 @@ function updateMissiles(dt){
     for(const t of mechs){if(!t.alive||t.team===M.owner.team)continue;center(t,_b);
       if(_b.distanceToSquared(p)<(4.2*t.T.s)**2){ // lähestymissytytin: osumakohta säteellä robotin keskustaa kohti
         _d.subVectors(_b,p).normalize(); const h=castRay(p,_d,12,M.owner);
-        if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,M.w,1,M.owner,M.dist);if(M.owner===player){stats.hits++;popup(...(r.comp?['KRIITTINEN: '+r.comp,HC.bad]:RES_TXT[r.res]))}}
+        if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,M.w,1,M.owner,M.dist);hitFx(h.point,h.normal,_d,r.res,M.w,1.6);if(M.owner===player){stats.hits++;popup(...(r.comp?['KRIITTINEN: '+r.comp,HC.bad]:RES_TXT[r.res]))}}
         missileBlast(M,p);done=true;break}}
     if(done)continue;
     for(const d of decoys)if(d.alive&&d.team!==M.owner.team&&d.pos.distanceToSquared(p)<40){destroyDecoy(d,true);missileBlast(M,p);done=true;break}
@@ -899,6 +954,7 @@ function moveMech(m,dt){
     if(m===player)sfx('step',null,.6*sr); else if(rnd()<.5)sfx('step',m.pos,.5);
     if(m.pos.distanceToSquared(player.pos)<300*300)for(let i=0;i<4;i++)emit(m.pos.x+rnd(-3,3),m.pos.y+.5,m.pos.z+rnd(-3,3),rnd(-3,3),rnd(1,3),rnd(-3,3),1,2,5,0x9a8a70,0x9a8a70,0,1,.45);
   }
+  if(m.alive)damageSparks(m,dt);
   if(m.locs.ct.hp<m.locs.ct.max*.5&&(m.smokeT-=dt)<=0){m.smokeT=.2;center(m,_a);emit(_a.x,_a.y+2,_a.z,rnd(-1,1),rnd(3,6),rnd(-1,1),1.8,1.5,6,0x4a4440,0x8a8278,0,.8,.6)}
 }
 
@@ -1024,7 +1080,7 @@ function updateThreats(dt){
   for(const o of mechs)if(o.alive&&o.team!=='blue'){if(o.pRadar&&radarActive(o)){TH.paint.push(o);worst=Math.max(worst,o.pMotion);if(o.pSky)TH.sky=true;if(o.paints)TH.detect=true}if(isLocked(o)&&o.lock.t===player)TH.lock=true;const r=o.know.get(player);if(r&&r.lvl>TH.seen)TH.seen=r.lvl}
   TH.notch=TH.paint.length>0&&worst<.7;
   for(const M of missiles)if(M.on&&M.target===player&&!M.decoy&&M.m.position.distanceToSquared(player.pos)<600*600)TH.msl.push(M);
-  if(TH.lock&&!hintLock){hintLock=true;const r=wingmen().find(m=>m.name==='Routa');if(r)say('Routa','Lukitus! Käänny poikittain sen tutkaan ja heitä silppua, niin Doppler ei erota sinua maasta.',r.col)}
+  if(TH.lock&&!hintLock){hintLock=true;const r=wingmen().find(m=>m.name==='Routa');if(r)say('Routa','You are locked! Turn broadside to his radar and drop chaff. His Doppler cannot pick you out of the ground clutter.',r.col)}
   if((warnT-=dt)<=0&&player.alive){if(TH.msl.length){sfx('warn');warnT=.18}else if(TH.lock){sfx('warn');warnT=.5}else if(player.heat>80){sfx('beep');warnT=.5}}
 }
 function playerHurt(src,res,loc,comp,frac){
@@ -1061,7 +1117,33 @@ function toggleSilence(){
 
 // ---------- Radio ja ilmoitukset ----------
 const msgs=[],popups=[];
-function say(who,text,col){msgs.push({who,text,col,t:7});if(msgs.length>5)msgs.shift();sfx('radio')}
+function say(who,text,col){msgs.push({who,text,col,t:7});if(msgs.length>5)msgs.shift();sfx('radio');speak(who,text)}
+// Puhesynteesi: oma jono (vanhin pilotin viesti putoaa, komento säilyy), radiokohina puheen ajan, kuittaus lopuksi
+const TTS=window.speechSynthesis||null, ttsQ=[]; let ttsOn=true,ttsBusy=0;
+function pickVoices(){
+  const en=TTS.getVoices().filter(v=>/^en/i.test(v.lang)),used=new Set();
+  for(const V of Object.values(VOICE)){V.voice=null;
+    for(const L of V.lang){V.voice=en.find(v=>v.lang.replace('_','-')===L&&!used.has(v.name))||null;if(V.voice)break}
+    if(!V.voice)V.voice=en.find(v=>!used.has(v.name))||en[0]||null;
+    if(V.voice)used.add(V.voice.name)}
+}
+if(TTS){pickVoices();TTS.addEventListener&&TTS.addEventListener('voiceschanged',pickVoices)}
+function speak(who,text){
+  if(!TTS||!ttsOn||!VOICE[who])return;
+  if(ttsQ.length>=RADIO.queue){const i=ttsQ.findIndex(q=>q.who!=='KOMENTO');ttsQ.splice(i<0?0:i,1)}
+  ttsQ.push({who,text});
+  if(!ttsBusy||performance.now()-ttsBusy>RADIO.watchdog)nextSpeech();   // vahtikoira: jumiutunut puhe ei estä jonoa
+}
+function nextSpeech(){
+  const q=ttsQ.shift(); if(!q){ttsBusy=0;radioStatic(false);return}
+  ttsBusy=performance.now(); const V=VOICE[q.who],u=new SpeechSynthesisUtterance(q.text);
+  if(V.voice){u.voice=V.voice;u.lang=V.voice.lang}else u.lang='en-US';
+  u.pitch=V.pitch;u.rate=V.rate;u.volume=.95;
+  u.onstart=()=>radioStatic(true);
+  u.onend=u.onerror=()=>{if(!ttsBusy)return;sfx('squelch');radioStatic(false);ttsBusy=performance.now();setTimeout(nextSpeech,220)};
+  TTS.speak(u);
+}
+function stopSpeech(){ttsQ.length=0;ttsBusy=0;if(TTS)TTS.cancel();radioStatic(false)}
 function radio(m,kind){const l=LINES[kind];say(m.name,l[(Math.random()*l.length)|0],m.col)}
 function popup(txt,col){const l=popups[popups.length-1];if(l&&l.txt===txt&&l.t>1.05)return;popups.push({txt,col,t:1.2});if(popups.length>4)popups.shift()}
 
@@ -1083,7 +1165,7 @@ function clearWorld(){
 }
 function newGame(key){
   if(key)misKey=key; mission=MISSIONS[misKey];
-  clearWorld(); Object.assign(stats,{kills:0,shots:0,hits:0}); idSet.clear();
+  stopSpeech(); clearWorld(); Object.assign(stats,{kills:0,shots:0,hits:0}); idSet.clear();
   wave=-1;waveT=5;waveCleared=false;endT=0;hintLock=false;curOrder='free';wingSilent=false;gameT=0;intelT=0;msgs.length=0;popups.length=0;
   objs=mission.obj.map(o=>({...o,done:false,failed:false,n:0})); alert=mission.alert; sus=alert>=2?1:0; outcome=''; exfilT=0; leftZone=false;
   const [px,pz]=mission.start;
@@ -1095,20 +1177,20 @@ function newGame(key){
   const [ex,ez]=mission.exfil; zoneMesh.position.set(ex,hAt(ex,ez)+20,ez);
   banner=`${mission.kind}: ${mission.name}`;bannerT=3;
   say('KOMENTO',mission.intro,'#f0b429');
-  setTimeout(()=>state==='play'&&say('Routa','Häirintä päällä. Pysykää lähelläni, niin tutkat näkevät lunta.',WING[2].col),3000);
+  setTimeout(()=>state==='play'&&say('Routa','Jammer is on. Stay close and their radars see nothing but snow.',WING[2].col),3000);
 }
 function spawnWave(i){
   let x=0,z=0,n=0;for(const m of mechs)if(m.alive&&m.team==='blue'){x+=m.pos.x;z+=m.pos.z;n++}x/=n||1;z/=n||1;
   const a=rnd(TAU),cx=clamp(x+Math.sin(a)*650,-520,520),cz=clamp(z+Math.cos(a)*650,-520,520);
   WAVES[i].forEach(k=>{const px=cx+rnd(-60,60),pz=cz+rnd(-60,60);makeMech(k,'red',px,pz,angTo({x:px,z:pz},{x,z}),TYPES[k].name,'#ff7a5c')});
   banner=`Aalto ${i+1}/${WAVES.length}`;bannerT=3;intelT=0;
-  say('KOMENTO',`Tiedustelu: ${WAVES[i].length} vihollista suunnasta ${compassName(a)}.`,'#f0b429');
+  say('KOMENTO',`Intel: ${WAVES[i].length} hostiles approaching from the ${compassEN(a)}.`,'#f0b429');
 }
-const compassName=a=>['pohjoinen','koillinen','itä','kaakko','etelä','lounas','länsi','luode'][Math.round((((-a*180/PI)%360+360)%360)/45)%8];
+const compassEN=a=>['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round((((-a*180/PI)%360+360)%360)/45)%8];
 function setAlert(a){
   if(a===alert)return; const up=a>alert; alert=a;
   if(a===2){sus=1;for(const m of mechs)if(m.alive&&m.team==='red'){m.radarOn=m.T.radar;m.ai.wp=null}intelT=0;
-    say('KOMENTO','Vihollinen hälytti! Ne tietävät, että olette täällä. Harkitkaa vetäytymistä.','#f0b429')}
+    say('KOMENTO','They have raised the alarm! They know you are out there. Consider pulling back.','#f0b429')}
   else if(a===1&&up)say('AJOTIETOKONE','Vihollisen viestiliikenne vilkastuu. Se epäilee jotain.','#ff9b7d');
 }
 // Epäily täyttyy vihollisen parhaan havaintotason mukaan; hälytys lukittuu, kun mittari on täynnä
@@ -1124,7 +1206,7 @@ function updateObjectives(dt){
     if(o.kind==='identify'){for(const src of [PIC.blue,player.know])for(const [t,r] of src)if(r.lvl>=3&&t.team==='red'&&!t.isDecoy)idSet.add(t);
       for(const t of player.ided)if(t.team==='red')idSet.add(t);
       if(idSet.size!==o.n){o.n=idSet.size;popup(`TUNNISTETTU ${o.n}/${o.need}`,HC.hud)}
-      if(o.n>=o.need){o.done=true;say('KOMENTO','Riittää. Kuvat ovat perillä, palatkaa poistumisalueelle.','#f0b429')}}
+      if(o.n>=o.need){o.done=true;say('KOMENTO','That is enough, pictures received. Head for the extraction zone.','#f0b429')}}
     else if(o.kind==='undetected'&&alert>=2)o.failed=true;
     else if(o.kind==='wingmen'&&wingmen().length<3)o.failed=true;}
   // Poistuminen: alueelle palaaminen päättää tehtävän; kesken jääneenä se on vetäytyminen
@@ -1144,7 +1226,7 @@ function updateGame(dt){
         if(wave>=0){
           if(wave===WAVES.length-1){for(const o of objs)if(o.kind==='waves')o.done=true;outcome='win';endT=2.5;return}
           for(const m of mechs)if(m.team==='blue'&&m.alive)for(const k of LOCS){const L=m.locs[k];if(!L.dead){L.hp=Math.min(L.max,L.hp+L.max*.3);L.integ=L.integ.map(v=>Math.min(1,v+.3))}}
-          say('KOMENTO','Aalto torjuttu. Kenttäkorjaus: rakenne ja panssari +30 %.','#f0b429'); waveT=8;
+          say('KOMENTO','Wave repelled. Field repairs complete, structure and armor up thirty percent.','#f0b429'); waveT=8;
         }
       }
       if((waveT-=dt)<=0){wave++;waveCleared=false;spawnWave(wave)}
@@ -1156,7 +1238,7 @@ function updateGame(dt){
 const structPct=m=>Math.round(LOCS.reduce((s,k)=>s+Math.max(0,m.locs[k].hp),0)/LOCS.reduce((s,k)=>s+m.locs[k].max,0)*100);
 function finish(res){
   if(state==='end')return;
-  state='end'; outcome=res; document.exitPointerLock&&document.exitPointerLock();
+  state='end'; outcome=res; setTimeout(stopSpeech,2500); document.exitPointerLock&&document.exitPointerLock();
   const wing=wingmen().length, won=res==='win';
   for(const o of objs)if(o.bonus&&!o.failed&&won)o.done=true;
   $('endTitle').textContent=`${OUTCOME[res]}`;
@@ -1401,6 +1483,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Space')e.preventDefault();
   const p=player;
   if(e.code==='KeyR')pickTarget();
+  if(e.code==='KeyN'){ttsOn=!ttsOn;if(!ttsOn)stopSpeech();popup(ttsOn?'RADIOPUHE PÄÄLLÄ':'RADIOPUHE POIS',HC.hud)}
   if(e.code==='KeyT'){p.radarOn=!p.radarOn;popup(p.radarOn?'TUTKA AKTIIVINEN':'TUTKA PASSIIVINEN',HC.hud)}
   if(e.code==='KeyG'&&p.hasEcm&&p.mode!=='off'){p.ecmOn=!p.ecmOn;popup(p.ecmOn?'HÄIRINTÄ PÄÄLLÄ':'HÄIRINTÄ POIS',HC.hud)}
   if(e.code==='KeyZ')cycleMode();
@@ -1419,13 +1502,13 @@ addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.l=mouse.r=false});
 function lockPointer(){try{const r=renderer.domElement.requestPointerLock();r&&r.catch&&r.catch(()=>{})}catch(e){}}
 document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement===renderer.domElement;if(was&&!locked&&state==='play')setPause(true)});
-function setPause(on){state=on?'pause':'play';$('pause').hidden=!on;if(!on)lockPointer();mouse.l=mouse.r=false}
+function setPause(on){state=on?'pause':'play';if(TTS)on?TTS.pause():TTS.resume();$('pause').hidden=!on;if(!on)lockPointer();mouse.l=mouse.r=false}
 const centerMouse=()=>{mouse.x=W/2;mouse.y=H*.42};
 document.addEventListener('mouseleave',centerMouse);
 function startMission(key){centerMouse();initAudio();AC&&AC.resume();$('menu').hidden=$('end').hidden=true;newGame(key);state='play';lockPointer()}
 $('start').onclick=()=>startMission('defend');
 $('startRecon').onclick=()=>startMission('recon');
-$('toMenu').onclick=()=>{$('end').hidden=true;$('menu').hidden=false;state='menu'};
+$('toMenu').onclick=()=>{stopSpeech();$('end').hidden=true;$('menu').hidden=false;state='menu'};
 $('resume').onclick=()=>setPause(false);
 $('again').onclick=()=>startMission();
 
