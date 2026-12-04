@@ -362,6 +362,13 @@ Seuraus: vihollisen kylkeen tai taakse hiipiminen antaa useita sekunteja lisäai
   - **Ohjukset**: M vilkkuu 45° tarkkuudella suunnassa, matka karkeasti säteessä.
 - **Kolmiomittaus** (`RWR`): suuntiman virhe on alussa 26° (tutka) tai 34° (lämpö). Se pienenee ajan myötä hitaasti ja nopeasti, kun oma robotti liikkuu sivuttain suuntimaan nähden. Mitattu: tutka 25° → 20° paikallaan → 12° sivuttain liikkuen; lämpö 33° → 26° → 16°. Seuranta katoaa 4 s kuluttua.
 
+### Tutkan pyyhkäisy ja sektorit (v0.4.6)
+- Keila (puolileveys 5°) kiertää 180°/s (`RSCAN`). Kohde saa tutkahavainnon vain, kun keila osuu siihen. Pyyhkäisyjen välissä seuranta jatkuu muistista, ja arvioitu paikka etenee viimeisellä nopeusvektorilla; tutkanäytöllä kohteet hyppäävät pyyhkäisyn tahdissa.
+- **Sektorit** (pelaaja: Y vaihtaa, H/J tai hiiren rulla kääntää sektoria 15° askelin): 360° (pyörii, päivitys noin 2 s), 180° ja 45° (pyyhkii edestakaisin; 45° päivittyy käytännössä joka sensorikierroksella, 0,2 s). Tekoäly käyttää 360°:ta etsiessään ja 45°:ta kohteen suuntaan, kun kohde on tiedossa.
+- **Lukitus (STT)**: lukituksen jälkeen keila pysyy kohteessa, eikä muita kohteita päivitetä tutkalla.
+- **Piiloutuminen**: vihollisen ESM kuulee tutkasi täysillä vain, kun keila pyyhkäisee sen yli; muuten vain sivukeilan (10 %), joka riittää havaintoon vain hyvin läheltä. Kapea sektori ei siis hälytä sektorin ulkopuolisia. Tutkavaroitin (RWR) päivittyy samoin vain keilan osuessa, joten symbolit himmenevät pyyhkäisyjen välissä.
+- Mitattu (kohde edessä 300 m): 360° osumaväli noin 1,3 s, 45° noin 0,2 s. Sivulla (90°) oleva vihollinen: 45°-sektorilla ESM-signaali 0,6 (ei havaintoa), 180°:lla 6,0 (havaitsee).
+
 Hiottavaa: epäilyn nopeus (harjanteella seisova vartija näkee 200 metristä hiljaisessa tilassa olevan robotin parissa sekunnissa), siipimiesten hiiviskely (pysyvät muodostelmassa ja paljastavat helposti), partioreittien sijoittelu maaston mukaan.
 
 ### Toteutusjärjestys (rautalanka)
