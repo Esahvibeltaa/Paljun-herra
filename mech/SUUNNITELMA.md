@@ -292,6 +292,31 @@ Havaitseminen (Karhu, aktiivinen tutka, avoin maasto):
 
 Vastatoimet: silppu harhauttaa noin 70 % tutkaohjuksista ja soihdut noin 75 % IR-ohjuksista. Soihdut eivät vaikuta tutkaohjuksiin.
 
+### Pulssi-Doppler-tutka (v0.3)
+Tutka erottaa kohteen maavälkkeestä sen säteisnopeuden perusteella. Kaikki arvot taulukossa `SENS`, laskenta funktiossa `dopplerMotion`.
+
+- **Säteisnopeus ja lovi**: vain tutkaa kohti tai siitä poispäin oleva nopeuden osa näkyy. Alle `notch` (3 m/s) säteisnopeus putoaa loveen ja kohde sulautuu välkkeeseen; pehmeä siirtymä `notchSoft` (4 m/s).
+- **Oma liike levittää lovea**: liikkuvan tutkan välke leviää Doppler-taajuuksille, lovi kasvaa `notchOwn` × oma nopeus (20 m/s → lovi 8 m/s). Paikallaan seisova tutka näkee parhaiten.
+- **Mikro-Doppler**: jalat ja toimilaitteet heiluvat, joten kävelevä robotti ei koskaan putoa loveen kokonaan (`micro` 0,25 täydellä nopeudella). Sammutettu ja paikallaan oleva robotti putoaa kokonaan.
+- **Välke etäisyysportissa**: välke kilpailee kohteen kanssa vain samassa etäisyysportissa (±`gate` 60 m) ja keilan sisällä (puolikulma `beam` 0,02 rad). Harjanteella seisova, alhaalta katsottu kohde saa vähemmän välkettä; selvä siluetti taivasta vasten näkyy HUDissa merkinnällä TAIVAS. Maaston loiva muoto tekee tästä harvinaisen (noin 1–2 % satunnaisista asemista), mutta osittainen etu tulee jatkuvasti.
+- **Silppu ja Doppler**: silppupilvi pysähtyy heti, joten se harhauttaa parhaiten, kun kohde on lovessa: `chaffEff = chaffMin + (1-chaffMin)·(1-dop)`. Säteittäin liikkuvaa kohdetta vastaan silppu toimii heikosti. Opetus: käänny poikittain (beaming) ja heitä silppu.
+- **Harhamaali**: lähettää tekaistua Doppler-paluuta (`decoyDop` 0,7).
+- **Tekoäly**: lukituksen saanut robotti kääntyy hetkeksi poikittain tutkaan nähden (`beamT` 4 s).
+- **HUD**: varoitus LOVESSA/TAIVAS, tutkavaroitin (RWR) erottaa etsinnän ja lukituksen, kohteen nopeusvektori ja säteisnopeus tasolla 2+.
+
+Mitattu (Karhun tutka → Vartija, 350 m):
+
+| Tilanne | rr | dop | Taso |
+|---|---|---|---|
+| Paikallaan | 1,22 | 0 | seurattu |
+| Lähestyy suoraan | 2,72 | 1 | tunnistettu |
+| Poikittain (lovi) | 1,59 | 0,25 | seurattu |
+| 45° kulmassa | 2,71 | 1 | tunnistettu |
+| Poikittain, tutka liikkuu 20 m/s | 1,69 | 0,25 | seurattu |
+| Hidas lähestyminen, tutka liikkuu | 1,56 | 0,16 | seurattu |
+
+Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä 70 %), soihdut IR-ohjusta vastaan 78 %.
+
 ### Seuraavaksi hiottavaa
 - Pelituntuma: kestääkö laserin pitäminen kohteessa liian kauan? Onko autotykki edestä liian heikko?
 - Tekoälyn piiloleikki: viholliset pysähtyvät kuuntelemaan (seisminen sensori), ja siipimiehet ymmärtävät mennä metsään hiljaisuuskäskyllä.
