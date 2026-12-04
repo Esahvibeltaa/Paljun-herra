@@ -346,6 +346,14 @@ Seuraus: vihollisen kylkeen tai taakse hiipiminen antaa useita sekunteja lisäai
 - **Rinteet**: ylämäki hidastaa (korkeusero 4 m matkalla × `slope`), alamäki kiihdyttää hieman (enintään +12 %).
 - **Ohjaamon jousi** (`WALK`, `CAM`): askeleen isku painaa ohjaamoa alas ja nyökäyttää, ja jousi-vaimennin palauttaa sen. Painonsiirto jalalta toiselle heiluttaa ohjaamoa sivuttain, kiihdytys painaa nokkaa ylös ja jarrutus alas, ja kaarteessa ohjaamo kallistuu. Raskaampi runko iskee kovemmin. Askelääneen tuli ohjaamon kolahdus.
 
+### Vihollisen radioliikenne ja salakuuntelu (v0.4.4)
+- Vihollisryhmillä on kutsumerkit (`CALLS`: Hammer, Anvil, Tongs + numero). Ne puhuvat englantia omilla äänillään (`VOICE.E0–E2`: eri sävel, tahti ja murre, enemmän kohinaa).
+- **Milloin puhutaan** (`ELINES`): ryhmänjohtajan tilannetiedotus partiossa 25–45 s välein, epäily (suunta mainitaan), hälytys, kohteen havainto (suunta ja matka), osuma, tappio ("We lost Anvil 2!") ja hälytyksen jälkeinen etsintä.
+- **Sieppaus**: pelaajan passiivinen ESM kuulee lähetykset 1 100 m:iin asti, kun robotti on päällä (taistelu- tai hiljainen tila; ei sammutettuna). Alle 550 m puhe kuuluu selvänä, sen jälkeen sanoja katoaa matkan mukaan ("all quiet. … quiet, if … ask …").
+- **Tiedusteluarvo**: siepattu lähetys antaa suuntiman lähettäjään (tutkassa katkoviiva, pysyy 6 s), ja puheesta kuulee, mitä vihollinen tietää ("visual on hostile mech, bearing south-west"). Lähetys on myös EM-signaali, jonka siipimiesten ESM havaitsee.
+- Rajoitukset: vähintään 4 s kaikkien lähetysten välissä ja 10 s saman lähettäjän; hälytys- ja tappioilmoitukset ohittavat tauot.
+- Testattu: 400 m selvä ja suuntima, 900 m katkonainen ja suuntima, 1 500 m ei mitään, sammutettuna ei mitään.
+
 Hiottavaa: epäilyn nopeus (harjanteella seisova vartija näkee 200 metristä hiljaisessa tilassa olevan robotin parissa sekunnissa), siipimiesten hiiviskely (pysyvät muodostelmassa ja paljastavat helposti), partioreittien sijoittelu maaston mukaan.
 
 ### Toteutusjärjestys (rautalanka)
