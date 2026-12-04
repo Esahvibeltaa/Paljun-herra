@@ -253,6 +253,8 @@ Tyylitelty litteä varjostus on Questille erinomainen valinta: ei tekstuureja, v
 
 Tarkentaa kohtaa 1. Tavoite: jokaisella tehtävällä on seurauksia, ja piiloleikki kannattaa myös talouden kannalta.
 
+**Päätetty (joulukuu 2026):** dynaaminen rintama; kaikki siirtyy tehtävästä toiseen (vauriot, ammukset, vastatoimet; korjaus maksaa rahaa ja päiviä); pilottien kuolema valittavana tilana (Normaali / Rautamieli); toteutus aloitetaan tehtävärakenteesta (v0.4).
+
 ### Pelisilmukka
 1. **Kampanjakartta**: alueet, rintamalinja, tiedustelutieto (varmat ja epävarmat merkinnät), tarjolla 2–3 tehtävää.
 2. **Valmistelu**: tehtävän tavoite, tunnettu vihollisasetelma (tiedustelun tarkkuus näkyy), sää ja vuorokaudenaika, siipimiesten roolit ja varustus.
@@ -300,6 +302,16 @@ Tarkentaa kohtaa 1. Tavoite: jokaisella tehtävällä on seurauksia, ja piilolei
 ### Vaikeustasot ja avustukset
 - Avustukset erikseen säädettävinä: kohdetietojen näyttö, tähtäysavustus, vauriomallin selitykset, VR-mukavuus.
 - Vaikeustaso muuttaa vihollisen tekoälyn tarkkuutta ja havaitsemisherkkyyttä, ei panssaria ("ei luotisieniä").
+
+### v0.4 toteutettu
+- **Tehtävät** taulukossa `MISSIONS`: *Tiedustelu: Hiljainen silmä* (kaksi partiota reitillä + vartioasema, tunnista 4, palaa; sivutavoite: ei hälytystä) ja *Puolustus: Laakson pito* (vanhat aallot; sivutavoite: kaikki siipimiehet hengissä).
+- **Hälytystilat** (`ALERT`): PARTIO → EPÄILY → HÄLYTYS. Epäilymittari täyttyy vihollisen parhaan havaintotason mukaan (kontakti 0,05/s, seurattu 0,3/s, tunnistettu 0,5/s) ja tyhjenee 0,03/s. Osuma viholliseen hälyttää heti. Partio kävelee puolella nopeudella eikä lähde tutkimaan kontakteja ennen epäilyä. Hälytyksessä tutkat päälle ja esikunta ohjaa etsintään.
+- **Optinen tunnistus** (`OPT`): vihollinen tähtäimessä `1,2 s · d/200 m / sumu` → taso 3 ilman lähetystä. Tarpeen, koska aiemmin tunnistus vaati niin lyhyen matkan, että vihollinen näki ensin. Mitattu: 200 m noin 1,2 s, 350 m noin 2,1 s.
+- **Poistumisalue**: alueelle palaaminen (3 s) päättää tehtävän; jos päätavoitteet ovat kesken, tulos on *Vetäydyttiin*. HUDissa merkki ja etäisyys, tutkassa katkoviivaympyrä.
+- **Arviointiruutu**: tavoitteet ✓/✗, vihollisen tila lopussa, tuhot, osumatarkkuus, siipimiehet, oma rakenne, aika. Uudelleen tai valikkoon.
+- HUDissa vihollisen tila, epäilymittari ja tavoitelista vasemmassa yläkulmassa.
+
+Hiottavaa: epäilyn nopeus (harjanteella seisova vartija näkee 200 metristä hiljaisessa tilassa olevan robotin parissa sekunnissa), siipimiesten hiiviskely (pysyvät muodostelmassa ja paljastavat helposti), partioreittien sijoittelu maaston mukaan.
 
 ### Toteutusjärjestys (rautalanka)
 | Vaihe | Sisältö | Valmis kun |

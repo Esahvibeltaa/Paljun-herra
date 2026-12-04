@@ -29,6 +29,9 @@ button{font:700 18px "Chakra Petch",system-ui;background:var(--acc);color:#1b1f2
 button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
 .note{font-size:13px;color:#8e877b;margin-top:14px}
 #stats{margin:10px 0 18px;font-size:16px}
+.mis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0 0 20px}.mis p{margin:6px 0 0;font-size:14px;color:#b9b2a5}
+.obj{list-style:none;padding:0;margin:8px 0}.obj .ok{color:#7dffd8}.obj .no{color:#ff7a5c}.obj .bn{color:#8e877b}
+.row{display:flex;gap:12px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -37,6 +40,10 @@ button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
 <div class="ov" id="menu"><div class="card">
   <h1>RAUTAPARVI</h1>
   <p class="sub">Ohjaat Vartija-taisterobottia ohjaamosta. Näe ensin, älä tule nähdyksi. Kolme siipimiestä seuraa käskyjäsi, ainakin useimmiten.</p>
+  <div class="mis">
+    <div><button id="startRecon">Tiedustelu: Hiljainen silmä</button><p>Hiivi harjun yli, tunnista neljä vihollista ja palaa. Hälytys tekee illasta pitkän.</p></div>
+    <div><button id="start">Puolustus: Laakson pito</button><p>Kolme hyökkäysaaltoa. Vetäytyä saa, mutta siitä ei kirjoiteta lauluja.</p></div>
+  </div>
   <div class="keys">
     <b>W / S</b><span>kaasu eteen / taakse (jää päälle), X pysäyttää</span>
     <b>A / D</b><span>jalkojen kääntö</span>
@@ -44,6 +51,7 @@ button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
     <b>Vasen / oikea nappi</b><span>keskilaser (pidä tähtäin paikallaan) / autotykki</span>
     <b>Väli / F</b><span>tutkaohjus (vaatii tutkalukituksen) / IR-ohjus (vaatii lämpölukituksen)</span>
     <b>R</b><span>valitse kohde omasta tilannekuvasta</span>
+    <b>Tähtäin kohteessa</b><span>optinen tunnistus: pidä vihollinen tähtäimessä hetki (passiivinen, ei paljasta)</span>
     <b>T / G</b><span>tutka aktiivinen ↔ passiivinen / häirintä (ECM)</span>
     <b>Z</b><span>tehotila: taistelu → hiljainen → sammutus → käynnistys</span>
     <b>Q / E / B</b><span>silppu / soihdut / harhamajakka</span>
@@ -51,7 +59,6 @@ button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
     <b>F2</b><span>rautalankanäkymä: signaalit ja havaintotasot</span>
     <b>Esc</b><span>tauko</span>
   </div>
-  <button id="start">Käynnistä reaktori</button>
   <p class="note">Vaatii näppäimistön ja hiiren. Shift+F näyttää kehysnopeuden.</p>
 </div></div>
 <div class="ov" id="pause" hidden><div class="card">
@@ -60,7 +67,7 @@ button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
 </div></div>
 <div class="ov" id="end" hidden><div class="card">
   <h2 id="endTitle"></h2><div id="stats"></div>
-  <button id="again">Uusi taistelu</button>
+  <div class="row"><button id="again">Uudelleen</button><button id="toMenu">Valikkoon</button></div>
 </div></div>
 <script src="three.min.js"></script>
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
@@ -125,6 +132,8 @@ const TYPES={
 const SENS={clutter:.45,notch:3,notchOwn:.25,notchSoft:4,micro:.25,gate:60,beam:.02,chaffMin:.35,decoyDop:.7,radar:950,ir:520,vis:380,seis:350,esm:1400,burn:180,jam:.4,escort:70,link:250,lockT:1.4,tick:.2,ghost:25,max:1600,idVis:1.6,idRadar:2.6};
 const MODES={combat:{name:'TAISTELU',speed:1,cool:1,ir:1,snd:1},silent:{name:'HILJAINEN',speed:.4,cool:1.35,ir:.55,snd:.35},off:{name:'SAMMUTETTU',speed:0,cool:2.6,ir:.12,snd:0}};
 const COVER_CELL=40,COVER_N=Math.ceil(WORLD.size/COVER_CELL);   // metsän peittävyysruudukko
+// Optinen tunnistus: kohde tähtäimessä t·(d/ref)/sumu sekuntia → taso 3 ilman lähetystä. range = suurin matka (m)
+const OPT={range:650,t:1.2,ref:200};
 const RESTART=6;                                                     // käynnistysaika sammutuksesta (s)
 const CM={chaff:6,flare:6,decoy:2,chaffP:.7,flareP:.75,decoyT:30};   // vastatoimien määrät ja harhautustodennäköisyydet
 const PAL={
@@ -133,7 +142,23 @@ const PAL={
 };
 const WAVES=[['hukka','hukka','karhu'],['kuiskaaja','karhu','hukka','hukka'],['jatti','kuiskaaja','karhu','hukka']];
 const WING=[{name:'Kuikka',col:'#7dd3ff'},{name:'Ahma',col:'#ffd27d'},{name:'Routa',col:'#c6a7ff',ecm:true}];
-const SLOTS=[[-34,-26],[34,-26],[0,-50]];   // muodostelmapaikat (sivu, taakse)
+const SLOTS=[[-34,-26],[34,-26],[0,-50]];
+// Vihollisen hälytystila: epäilymittari (0..1) täyttyy vihollisen parhaan havaintotason mukaan (rate[taso]/s) ja tyhjenee decay/s.
+// suspect = epäilyn kynnys, pace = partion nopeuskerroin, exfilT = poistumisalueella odotus (s), zoneR = alueen säde (m)
+const ALERT={names:['PARTIO','EPÄILY','HÄLYTYS'],cols:['#7dffd8','#ffcc33','#ff5a3d'],rate:[0,.05,.3,.5],decay:.03,suspect:.25,pace:.5,exfilT:3,zoneR:60};
+// Tehtävät: groups = partiot (route = reittipisteet) ja vartioasemat (post), obj = tavoitteet (bonus = sivutavoite)
+const MISSIONS={
+  recon:{name:'Hiljainen silmä',kind:'Tiedustelu',start:[0,-470],exfil:[0,-500],alert:0,
+    intro:'Vihollinen tuo rintamalle uutta kalustoa harjun pohjoispuolelle. Tunnistakaa vähintään neljä robottia ja tulkaa takaisin. Ette ole täällä tappelemassa.',
+    groups:[{types:['hukka','hukka'],route:[[-300,-60],[260,-30],[320,200],[-260,170]]},
+            {types:['karhu','kuiskaaja'],route:[[-360,320],[360,340]]},
+            {types:['jatti','karhu'],post:[60,430]}],
+    obj:[{kind:'identify',need:4,text:'Tunnista 4 vihollisrobottia'},{kind:'exfil',text:'Palaa poistumisalueelle'},{kind:'undetected',bonus:true,text:'Älä laukaise hälytystä'}]},
+  defend:{name:'Laakson pito',kind:'Puolustus',start:[0,-60],exfil:[0,-500],alert:2,waves:WAVES,
+    intro:'Tervetuloa Kaamosharjulle. Vihollinen etsii teitä. Pitäkää laakso, ja pysykää näkymättömissä niin kauan kuin kannattaa.',
+    obj:[{kind:'waves',text:'Torju kaikki aallot'},{kind:'wingmen',bonus:true,text:'Kaikki siipimiehet hengissä'}]}
+};
+const OUTCOME={win:'Tehtävä onnistui',retreat:'Vetäydyttiin',lost:'Vartija romutettu'};   // muodostelmapaikat (sivu, taakse)
 const ORDERS={attack:'Hyökkää kohteeseeni',form:'Muodostelmaan',hold:'Pitäkää asema',free:'Vapaa tuli'};
 const LINES={
   attack:['Selvä, otetaan se kiinni!','Kohde nähty. Ruuvataan irti.','Hyökätään! Joku muu siivoaa.'],
@@ -369,10 +394,10 @@ function makeMech(typeKey,team,x,z,yaw,name,col){
   const T=TYPES[typeKey],C=PAL[team],L=HIP[T.legs],s=T.s,bird=T.legs==='bird';
   const m={id:++idSeq,T,team,name,col,pos:new THREE.Vector3(x,hAt(x,z),z),yaw,twist:0,pitch:0,speed:0,throttle:0,heat:0,phase:0,alive:true,
     locs:{},meshes:{},guns:[],muz:{},arm:{},target:null,hitFlash:0,smokeT:0,kills:0,dmgMul:team==='red'?.7:.85,acc:T.acc,deadT:0,
-    mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
+    ided:new Set(),mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
     sig:{radar:0,ir:0,vis:0,snd:0,em:0},know:new Map(),lock:{t:null,time:0},linkOk:true,paints:false,
     cm:{chaff:CM.chaff,flare:CM.flare,decoy:CM.decoy},sensMul:1,coolMul:1,heatMul:1,legMul:1,sway:0,hasEcm:T.ecm,
-    ai:{beamT:0,beamFrom:null,ffT:0,t:rnd(1),strafe:rnd()<.5?1:-1,order:'free',hold:null,hurtT:0,cmT:0,cmKind:null,wp:null,inv:null,silent:false,hitT:-9,ecmT:0,spotT:0}};
+    ai:{route:null,ri:0,post:null,beamT:0,beamFrom:null,ffT:0,t:rnd(1),strafe:rnd()<.5?1:-1,order:'free',hold:null,hurtT:0,cmT:0,cmKind:null,wp:null,inv:null,silent:false,hitT:-9,ecmT:0,spotT:0}};
   for(const k of LOCS){m.locs[k]={armor:ARMOR_BASE[k].map(v=>v*T.armor),integ:[1,1,1],hp:STRUCT_BASE[k]*T.struct,max:STRUCT_BASE[k]*T.struct,dead:false,
     comps:(FIXED_COMPS[k]||[]).map(c=>({k:c,hp:c==='reactor'?CRIT.reactorHp:1,max:c==='reactor'?CRIT.reactorHp:1,dead:false}))};m.meshes[k]=[]}
   if(T.ecm)m.locs.lt.comps.push({k:'ecm',hp:1,max:1,dead:false});
@@ -506,12 +531,12 @@ function kill(m,src){
   if(src&&src!==m){src.kills++; if(src.team==='blue'&&src!==player&&rnd()<.8)radio(src,'kill')}
   if(src===player){stats.kills++;popup('TUHOTTU',HC.warn)}
   if(m.team==='blue'&&m!==player)radio(m,'dead');
-  if(m===player){say('AJOTIETOKONE','Kriittinen vaurio. Heittoistuin laukaistu.','#ff9b7d');endT=3}
+  if(m===player){say('AJOTIETOKONE','Kriittinen vaurio. Heittoistuin laukaistu.','#ff9b7d');endT=3;outcome='lost'}
 }
 function onAttacked(t,src){
   const ff=src.team===t.team;
   if(ff){if(src===player&&t.ai.ffT<=0){t.ai.ffT=8;radio(t,'ff')}return}
-  t.ai.hitT=gameT;
+  t.ai.hitT=gameT; if(t.team==='red'&&alert<2)setAlert(2);
   // Osuman suunta paljastaa ampujan karkeasti (kontakti), ei tarkkaa sijaintia
   if(t!==player&&src.alive){const r=t.know.get(src);if(!r||r.lvl<1)t.know.set(src,{t:src,lvl:1,x:src.pos.x+rnd(-40,40),z:src.pos.z+rnd(-40,40),err:50,time:gameT,fake:false,esm:false,los:false,rr:0,ir:0,em:0})}
   if(t.team==='blue'&&t!==player&&t.locs.ct.hp<t.locs.ct.max*.4&&t.ai.hurtT<=0){t.ai.hurtT=25;radio(t,'hurt')}
@@ -749,7 +774,8 @@ function observe(m,tick){
       if(!off&&Math.abs(m.speed)<1)seis=SENS.seis*m.sensMul*t.sig.snd/d;
     }
     const best=Math.max(rr,ir,vis);
-    const lvl=best>=1?(vis>=SENS.idVis||(rr>=SENS.idRadar&&!t.isDecoy)?3:2):(seis>=1||esm>=1)?1:0;
+    let lvl=best>=1?(vis>=SENS.idVis||(rr>=SENS.idRadar&&!t.isDecoy)?3:2):(seis>=1||esm>=1)?1:0;
+    if(lvl===2&&m.ided.has(t))lvl=3;   // optisesti tunnistettu pysyy tunnistettuna, kun kohde on seurannassa
     if(t===player&&rr>=1)m.paints=true;
     if(!rec&&lvl===0)continue;
     if(!rec){rec={t,lvl:0,x:t.pos.x,z:t.pos.z,err:0,time:-1e9,fake:false,esm:false};m.know.set(t,rec)}   // uusi kontakti ei saa tarkkaa sijaintia ilmaiseksi
@@ -889,7 +915,7 @@ function aiUpdate(m,dt){
       if(r.lvl>=2){if(d<bd){bd=d;best=t}}else if(d<invd){invd=d;inv=r}}
     const lim=blue?(ai.order==='free'?700:350):1e9;
     m.target=best&&(best===orderTarget||Math.sqrt(bd)<lim)?best:null;
-    ai.inv=!m.target&&inv&&(!blue||ai.order==='free')?{x:inv.x,z:inv.z,t:inv.t}:null;
+    ai.inv=!m.target&&inv&&(blue?ai.order==='free':alert>=1)?{x:inv.x,z:inv.z,t:inv.t}:null;   // partio ei lähde tutkimaan ennen epäilyä
     if(rnd()<.25)ai.strafe*=-1;
     // Lukitus päällä → ECM päälle hetkeksi (Routa pitää sen aina päällä, ellei hiljaisuus)
     const lockedOn=mechs.some(o=>o.alive&&o.team!==m.team&&isLocked(o)&&o.lock.t===m);
@@ -911,11 +937,15 @@ function aiUpdate(m,dt){
   else if(ai.inv){gx=ai.inv.x;gz=ai.inv.z;arrive=25;
     if(Math.hypot(gx-m.pos.x,gz-m.pos.z)<35){m.know.delete(ai.inv.t);ai.inv=null}}   // etsitty, ei löytynyt
   else if(blue)slot();
+  else if(alert<2&&ai.post){gx=ai.post[0];gz=ai.post[1];arrive=15}
+  else if(alert<2&&ai.route){const w=ai.route[ai.ri];gx=w[0]+ai.off[0];gz=w[1]+ai.off[1];arrive=0;
+    if(Math.hypot(gx-m.pos.x,gz-m.pos.z)<40)ai.ri=(ai.ri+1)%ai.route.length}
   else{if(!ai.wp||Math.hypot(ai.wp.x-m.pos.x,ai.wp.z-m.pos.z)<40){const c=intel();ai.wp={x:clamp(c.x+rnd(-200,200),-500,500),z:clamp(c.z+rnd(-200,200),-500,500)}}
     gx=ai.wp.x;gz=ai.wp.z;arrive=30}
   // Lovikäännös: poikittain uhkaavaan tutkaan, jolloin säteittäinen nopeus ≈ 0 ja kaiku hukkuu välkkeeseen
   if(ai.beamT>0){ai.beamT-=dt;const f=ai.beamFrom;if(f&&f.alive){const a=angTo(f.pos,m.pos)+PI/2*ai.strafe;gx=m.pos.x+Math.sin(a)*80;gz=m.pos.z+Math.cos(a)*80;arrive=0}}
   steer(m,gx,gz,dt,arrive);
+  if(!blue&&alert<2&&!t)m.throttle*=ALERT.pace;                     // partio kävelee rauhassa (vähemmän ääntä ja Doppleria)
   if(t&&own&&own.lvl>=2){
     tCenter(t,_tc);center(m,_sc);const a=angTo(m.pos,t.pos),d=_sc.distanceTo(_tc);
     m.twist=approach(m.twist,clamp(angDiff(m.yaw,a),-1.6,1.6),1.8*dt);
@@ -928,7 +958,7 @@ function aiUpdate(m,dt){
 }
 // ---------- Pelaaja ----------
 const keys={},mouse={l:false,r:false,dx:0,dy:0,x:0,y:0};
-let hintLock=false,locked=false,shake=0,hurtDir=0,hurtT=0,showFps=false,wire=false,warnT=0;
+let optT=0,optOf=null,optNeed=1,hintLock=false,locked=false,shake=0,hurtDir=0,hurtT=0,showFps=false,wire=false,warnT=0;
 const aimPt=new THREE.Vector3(); let hoverMech=null;
 const TH={paint:[],lock:false,msl:[],seen:-1,notch:false,sky:false,detect:false};   // paint = tutkat, joiden keila osuu pelaajaan   // seen = paras vihollisen havaintotaso pelaajasta (-1 = ei tietoa)   // uhkat pelaajaa kohtaan (tutka-, lukitus- ja ohjusvaroitin)
 function playerUpdate(dt){
@@ -953,6 +983,11 @@ function playerUpdate(dt){
   camera.getWorldDirection(_d); const h=castRay(camera.position,_d,1200,p);
   aimPt.copy(camera.position).addScaledVector(_d,h.dist); hoverMech=h.mech&&h.mech.team!==p.team?h.mech:null;
   if(p.target&&!p.target.alive)p.target=null;
+  // Optinen tunnistus: pidä vihollinen tähtäimessä (passiivinen kamera, ei lähetä mitään)
+  const oc=!dead&&hoverMech&&hoverMech.alive&&!hoverMech.isDecoy&&!p.ided.has(hoverMech)&&h.dist<OPT.range?hoverMech:null;
+  if(oc!==optOf){optOf=oc;optT=0}
+  if(oc){optNeed=OPT.t*Math.max(1,h.dist/OPT.ref)/fogVis(h.dist);
+    if((optT+=dt)>=optNeed){p.ided.add(oc);optOf=null;optT=0;popup(`TUNNISTETTU: ${oc.name.toUpperCase()}`,HC.hud);sfx('beep')}}
   // Ohjukset ohjautuvat vain, jos kohde on tähtäimen lähellä (25°)
   let tgt=null; if(p.target){tCenter(p.target,_a);_v.subVectors(_a,camera.position).normalize();if(_v.dot(_d)>.9)tgt=p.target}
   if(!dead)for(const g of p.guns){if(g.dead||g.cd>0||g.burst>0||g.ammo<=0)continue;
@@ -1008,7 +1043,11 @@ function popup(txt,col){const l=popups[popups.length-1];if(l&&l.txt===txt&&l.t>1
 
 // ---------- Pelin kulku ----------
 let state='menu',wave=-1,waveT=0,waveCleared=false,endT=0,curOrder='free',wingSilent=false,banner='',bannerT=0,gameT=0;
-const stats={kills:0,shots:0,hits:0};
+let mission=MISSIONS.defend,misKey='defend',objs=[],alert=0,sus=0,outcome='',exfilT=0,leftZone=false;
+const stats={kills:0,shots:0,hits:0},idSet=new Set();
+// Poistumisalue: läpikuultava lieriö, luodaan kerran
+const zoneMesh=new THREE.Mesh(new THREE.CylinderGeometry(ALERT.zoneR,ALERT.zoneR,70,32,1,true),new THREE.MeshBasicMaterial({color:0x7dffd8,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}));
+scene.add(zoneMesh);
 function clearWorld(){
   for(const m of mechs)scene.remove(m.root),m.root.traverse(o=>o.geometry&&o.geometry.dispose());
   for(const d of decoys)scene.remove(d.mesh);
@@ -1018,12 +1057,20 @@ function clearWorld(){
   for(const B of beams)B.m.visible=false;
   P.life.fill(0);
 }
-function newGame(){
-  clearWorld(); Object.assign(stats,{kills:0,shots:0,hits:0});
+function newGame(key){
+  if(key)misKey=key; mission=MISSIONS[misKey];
+  clearWorld(); Object.assign(stats,{kills:0,shots:0,hits:0}); idSet.clear();
   wave=-1;waveT=5;waveCleared=false;endT=0;hintLock=false;curOrder='free';wingSilent=false;gameT=0;intelT=0;msgs.length=0;popups.length=0;
-  player=makeMech('vartija','blue',0,-60,0,'Sinä','#7dffd8'); player.dmgMul=1; player.acc=1; player.torso.visible=false;
-  WING.forEach((w,i)=>{const [sx,sz]=SLOTS[i];const m=makeMech('vartija','blue',sx,-60+sz,0,w.name,w.col);m.acc=.7;m.wingEcm=!!w.ecm;m.ecmOn=!!w.ecm});
-  say('KOMENTO','Tervetuloa Kaamosharjulle. Vihollinen etsii teitä. Pitäkää laakso, ja pysykää näkymättömissä niin kauan kuin kannattaa.','#f0b429');
+  objs=mission.obj.map(o=>({...o,done:false,failed:false,n:0})); alert=mission.alert; sus=alert>=2?1:0; outcome=''; exfilT=0; leftZone=false;
+  const [px,pz]=mission.start;
+  player=makeMech('vartija','blue',px,pz,0,'Sinä','#7dffd8'); player.dmgMul=1; player.acc=1; player.torso.visible=false;
+  WING.forEach((w,i)=>{const [sx,sz]=SLOTS[i];const m=makeMech('vartija','blue',px+sx,pz+sz,0,w.name,w.col);m.acc=.7;m.wingEcm=!!w.ecm;m.ecmOn=!!w.ecm});
+  for(const g of mission.groups||[]){const p0=g.post||g.route[0];
+    g.types.forEach((k,i)=>{const off=[(i-(g.types.length-1)/2)*30,-i*20],x=p0[0]+off[0],z=p0[1]+off[1];
+      const m=makeMech(k,'red',x,z,rnd(TAU),TYPES[k].name,'#ff7a5c');m.ai.off=off;m.ai.route=g.route||null;m.ai.post=g.post?[x,z]:null;m.ai.ri=g.route?1%g.route.length:0})}
+  const [ex,ez]=mission.exfil; zoneMesh.position.set(ex,hAt(ex,ez)+20,ez);
+  banner=`${mission.kind}: ${mission.name}`;bannerT=3;
+  say('KOMENTO',mission.intro,'#f0b429');
   setTimeout(()=>state==='play'&&say('Routa','Häirintä päällä. Pysykää lähelläni, niin tutkat näkevät lunta.',WING[2].col),3000);
 }
 function spawnWave(i){
@@ -1034,26 +1081,66 @@ function spawnWave(i){
   say('KOMENTO',`Tiedustelu: ${WAVES[i].length} vihollista suunnasta ${compassName(a)}.`,'#f0b429');
 }
 const compassName=a=>['pohjoinen','koillinen','itä','kaakko','etelä','lounas','länsi','luode'][Math.round((((-a*180/PI)%360+360)%360)/45)%8];
+function setAlert(a){
+  if(a===alert)return; const up=a>alert; alert=a;
+  if(a===2){sus=1;for(const m of mechs)if(m.alive&&m.team==='red'){m.radarOn=m.T.radar;m.ai.wp=null}intelT=0;
+    say('KOMENTO','Vihollinen hälytti! Ne tietävät, että olette täällä. Harkitkaa vetäytymistä.','#f0b429')}
+  else if(a===1&&up)say('AJOTIETOKONE','Vihollisen viestiliikenne vilkastuu. Se epäilee jotain.','#ff9b7d');
+}
+// Epäily täyttyy vihollisen parhaan havaintotason mukaan; hälytys lukittuu, kun mittari on täynnä
+function updateAlert(dt){
+  if(alert>=2)return;
+  let best=0;for(const m of mechs)if(m.alive&&m.team==='red')for(const [t,r] of m.know)if(t.alive&&t.team==='blue'&&!r.fake&&r.lvl>best)best=r.lvl;
+  sus=best?Math.min(1,sus+ALERT.rate[best]*dt):Math.max(0,sus-ALERT.decay*dt);
+  setAlert(sus>=1?2:sus>=ALERT.suspect?1:0);
+}
+const primaryDone=()=>objs.every(o=>o.bonus||o.kind==='exfil'||o.done);
+function updateObjectives(dt){
+  for(const o of objs){if(o.done||o.failed)continue;
+    if(o.kind==='identify'){for(const src of [PIC.blue,player.know])for(const [t,r] of src)if(r.lvl>=3&&t.team==='red'&&!t.isDecoy)idSet.add(t);
+      for(const t of player.ided)if(t.team==='red')idSet.add(t);
+      if(idSet.size!==o.n){o.n=idSet.size;popup(`TUNNISTETTU ${o.n}/${o.need}`,HC.hud)}
+      if(o.n>=o.need){o.done=true;say('KOMENTO','Riittää. Kuvat ovat perillä, palatkaa poistumisalueelle.','#f0b429')}}
+    else if(o.kind==='undetected'&&alert>=2)o.failed=true;
+    else if(o.kind==='wingmen'&&wingmen().length<3)o.failed=true;}
+  // Poistuminen: alueelle palaaminen päättää tehtävän; kesken jääneenä se on vetäytyminen
+  const [ex,ez]=mission.exfil,dz=Math.hypot(player.pos.x-ex,player.pos.z-ez);
+  if(dz>ALERT.zoneR*2)leftZone=true;
+  if(leftZone&&dz<ALERT.zoneR&&endT<=0){exfilT+=dt;banner=`Poistutaan ${Math.max(0,ALERT.exfilT-exfilT).toFixed(1)} s`;bannerT=.3;
+    if(exfilT>=ALERT.exfilT){const ok=primaryDone();for(const o of objs)if(o.kind==='exfil'&&ok)o.done=true;outcome=ok?'win':'retreat';finish(outcome)}}
+  else exfilT=0;
+}
 function updateGame(dt){
   gameT+=dt;
-  const foes=mechs.filter(m=>m.team==='red'&&m.alive).length;
-  if(foes===0&&player.alive&&endT<=0){
-    if(!waveCleared){waveCleared=true;
-      if(wave>=0){
-        if(wave===WAVES.length-1){endT=2.5;return}
-        for(const m of mechs)if(m.team==='blue'&&m.alive)for(const k of LOCS){const L=m.locs[k];if(!L.dead){L.hp=Math.min(L.max,L.hp+L.max*.3);L.integ=L.integ.map(v=>Math.min(1,v+.3))}}
-        say('KOMENTO','Aalto torjuttu. Kenttäkorjaus: rakenne ja panssari +30 %.','#f0b429'); waveT=8;
+  updateAlert(dt); updateObjectives(dt);
+  if(mission.waves){
+    const foes=mechs.filter(m=>m.team==='red'&&m.alive).length;
+    if(foes===0&&player.alive&&endT<=0){
+      if(!waveCleared){waveCleared=true;
+        if(wave>=0){
+          if(wave===WAVES.length-1){for(const o of objs)if(o.kind==='waves')o.done=true;outcome='win';endT=2.5;return}
+          for(const m of mechs)if(m.team==='blue'&&m.alive)for(const k of LOCS){const L=m.locs[k];if(!L.dead){L.hp=Math.min(L.max,L.hp+L.max*.3);L.integ=L.integ.map(v=>Math.min(1,v+.3))}}
+          say('KOMENTO','Aalto torjuttu. Kenttäkorjaus: rakenne ja panssari +30 %.','#f0b429'); waveT=8;
+        }
       }
+      if((waveT-=dt)<=0){wave++;waveCleared=false;spawnWave(wave)}
     }
-    if((waveT-=dt)<=0){wave++;waveCleared=false;spawnWave(wave)}
   }
-  if(endT>0&&(endT-=dt)<=0)finish(player.alive);
+  if(endT>0&&(endT-=dt)<=0)finish(player.alive?outcome||'win':'lost');
 }
-function finish(won){
-  state='end'; document.exitPointerLock&&document.exitPointerLock();
-  const wing=wingmen().length;
-  $('endTitle').textContent=won?'Laakso pidetty!':'Vartija romutettu';
-  $('stats').innerHTML=`Tuhottuja vihollisia: <b>${stats.kills}</b><br>Osumatarkkuus: <b>${stats.shots?Math.round(stats.hits/stats.shots*100):0} %</b><br>Siipimiehiä jäljellä: <b>${wing}/3</b><br>Aika: <b>${Math.floor(gameT/60)}:${String(Math.floor(gameT%60)).padStart(2,'0')}</b><br><span style="color:#8e877b">${won?(wing===3?'Kaikki kotiin saunaan. Täydellinen.':'Voitto, mutta joku maksaa korjauslaskun.'):'Heittoistuin toimi. Se on jotain.'}</span>`;
+// Rakenteen kunto prosentteina (arvioinnin vauriorivi)
+const structPct=m=>Math.round(LOCS.reduce((s,k)=>s+Math.max(0,m.locs[k].hp),0)/LOCS.reduce((s,k)=>s+m.locs[k].max,0)*100);
+function finish(res){
+  if(state==='end')return;
+  state='end'; outcome=res; document.exitPointerLock&&document.exitPointerLock();
+  const wing=wingmen().length, won=res==='win';
+  for(const o of objs)if(o.bonus&&!o.failed&&won)o.done=true;
+  $('endTitle').textContent=`${OUTCOME[res]}`;
+  const li=o=>`<li class="${o.done?'ok':o.bonus&&!o.failed&&!won?'bn':'no'}">${o.done?'✓':'✗'} ${o.text}${o.kind==='identify'?` (${o.n}/${o.need})`:''}${o.bonus?' · sivutavoite':''}</li>`;
+  $('stats').innerHTML=`<div style="color:#b9b2a5">${mission.kind}: ${mission.name}</div><ul class="obj">${objs.map(li).join('')}</ul>`+
+    `Vihollisen tila lopussa: <b style="color:${ALERT.cols[alert]}">${ALERT.names[alert]}</b><br>Tuhottuja vihollisia: <b>${stats.kills}</b> · Osumatarkkuus: <b>${stats.shots?Math.round(stats.hits/stats.shots*100):0} %</b><br>`+
+    `Siipimiehiä jäljellä: <b>${wing}/3</b> · Oma rakenne: <b>${player.alive?structPct(player):0} %</b><br>Aika: <b>${Math.floor(gameT/60)}:${String(Math.floor(gameT%60)).padStart(2,'0')}</b><br>`+
+    `<span style="color:#8e877b">${won?(wing===3&&objs.every(o=>o.done)?'Kaikki kotiin saunaan. Täydellinen.':wing<3?'Voitto, mutta joku maksaa korjauslaskun.':'Tehty, mutta vihollinen tietää nyt, että kävimme kylässä.'):res==='retreat'?'Elävä pelkuri korjaa robottinsa huomenna.':'Heittoistuin toimi. Se on jotain.'}</span>`;
   $('end').hidden=false;
 }
 
@@ -1135,10 +1222,15 @@ function drawHUD(dt){
   for(const m of mechs){if(m.team!=='blue'||m===p||!m.alive)continue;center(m,_a);const s=project(_a);if(!s)continue;const sz=clamp(2600/_a.distanceTo(camera.position),10,90);
     c.fillStyle=m.col;c.beginPath();c.moveTo(s.x,s.y-sz-4);c.lineTo(s.x-5,s.y-sz-12);c.lineTo(s.x+5,s.y-sz-12);c.fill()}
   if(wire)drawDebug(c);
+  // Poistumisalue: merkki aina, kun pelaaja on lähtenyt alueelta
+  if(leftZone){_a.copy(zoneMesh.position);_a.y+=40;const s=project(_a);if(s){const d=Math.hypot(player.pos.x-_a.x,player.pos.z-_a.z),ok=primaryDone();
+    c.strokeStyle=c.fillStyle=ok?HC.hud:HC.dim;c.lineWidth=2;diamond(c,s.x,s.y,8);c.stroke();c.fillText(`${ok?'POISTUMINEN':'vetäytyminen'} ${Math.round(d)} m`,s.x,s.y-14)}}
   // Tähtäin ja suuntavaroittimet
   const rc=hoverMech?HC.bad:HC.hud; c.strokeStyle=rc;c.lineWidth=2;c.beginPath();c.arc(cx,cy,14,0,TAU);c.stroke();
   c.beginPath();for(const [a,b] of [[0,-1],[0,1],[-1,0],[1,0]]){c.moveTo(cx+a*20,cy+b*20);c.lineTo(cx+a*30,cy+b*30)}c.stroke();
   c.fillStyle=rc;c.fillRect(cx-1.5,cy-1.5,3,3);
+  if(optOf&&optT>.15){c.strokeStyle=HC.hud;c.lineWidth=3;c.beginPath();c.arc(cx,cy,22,-PI/2,-PI/2+TAU*optT/optNeed);c.stroke();
+    c.font=FONT(11);c.textAlign='center';c.fillStyle=HC.hud;c.fillText('OPTINEN TUNNISTUS',cx,cy-30)}
   if(hurtT>0){c.strokeStyle=`rgba(255,70,40,${hurtT})`;c.lineWidth=6;const a=-hurtDir-PI/2;c.beginPath();c.arc(cx,cy,110,a-.35,a+.35);c.stroke()}
   c.fillStyle=c.strokeStyle=HC.warn;c.lineWidth=1.5;for(const o of TH.paint){const a=-angDiff(fy,angTo(p.pos,o.pos))-PI/2;c.save();c.translate(cx+Math.cos(a)*126,cy+Math.sin(a)*126);c.rotate(a+PI/2);c.beginPath();c.moveTo(0,-6);c.lineTo(6,5);c.lineTo(-6,5);c.closePath();o.paints?c.fill():c.stroke();c.restore()}   // täysi = tutka havaitsee, ontto = etsii
   c.fillStyle=HC.bad;for(const M of TH.msl){const a=-angDiff(fy,angTo(p.pos,M.m.position))-PI/2;c.save();c.translate(cx+Math.cos(a)*96,cy+Math.sin(a)*96);c.rotate(a+PI/2);c.beginPath();c.moveTo(0,-10);c.lineTo(8,6);c.lineTo(-8,6);c.fill();c.restore()}
@@ -1179,6 +1271,11 @@ function drawHUD(dt){
     if(m.alive){mechDiagram(c,m,x0+92,y-14,.5);c.fillStyle=HC.ink;c.font=FONT(11);c.fillText((m.target?'taistelee':m.ai.inv?'etsii':'valmiina')+(m.ecmOn?' · ECM':'')+(m.linkOk?'':' · ei linkkiä'),x0+108,y);c.font=FONT(13)}
     else c.fillText('  tuhottu',x0+50,y)}
   c.font=FONT(11);c.fillStyle=HC.dim;c.fillText('1 hyökkää · 2 muodostelma · 3 asema · 4 vapaa · 5 hiljaisuus',x0,y+22);
+  // Vihollisen tila ja tavoitteet
+  y+=50;c.font=FONT(13);c.fillStyle=ALERT.cols[alert];c.fillText(`Vihollinen: ${ALERT.names[alert]}`,x0,y);
+  if(alert<2){c.strokeStyle=HC.dim;c.strokeRect(x0+150,y-10,80,8);c.fillRect(x0+150,y-10,80*sus,8)}
+  for(const o of objs){y+=19;c.fillStyle=o.done?HC.hud:o.failed?HC.bad:o.bonus?HC.dim:HC.ink;
+    c.fillText(`${o.done?'✓':o.failed?'✗':'○'} ${o.text}${o.kind==='identify'?` ${o.n}/${o.need}`:''}`,x0,y)}
   // Kohdetieto (oikea yläkulma)
   const t=p.target,tr=t&&pic.get(t);
   if(t&&t.alive){const xr=W-LY.pw*1.9-230;c.font=FONT(14);
@@ -1212,6 +1309,7 @@ function drawRadar(c,p,fy,pic,dead){
       c.fillStyle=c.strokeStyle;c.font=FONT(10);c.textAlign='center';c.fillText('?',q.x,q.y+4)}
     if(t===p.target){c.strokeStyle=HC.warn;c.beginPath();c.arc(q.x,q.y,8,0,TAU);c.stroke()}}
   for(const m of mechs){if(m.team!=='blue'||m===p)continue;const q=toR(m.pos.x,m.pos.z);if(q.d>range*1.1)continue;c.fillStyle=m.alive?m.col:'#555';c.fillRect(q.x-3,q.y-3,6,6)}
+  {const q=toR(zoneMesh.position.x,zoneMesh.position.z);c.strokeStyle=HC.dim;c.setLineDash([2,3]);c.beginPath();c.arc(q.x,q.y,Math.max(3,ALERT.zoneR/range*rr),0,TAU);c.stroke();c.setLineDash([])}
   for(const d of decoys){if(!d.alive||d.team!=='blue')continue;const q=toR(d.pos.x,d.pos.z);c.strokeStyle=HC.hud;diamond(c,q.x,q.y,4);c.stroke()}
   c.restore();
   c.fillStyle=HC.warn;for(const o of TH.paint){const df=angDiff(fy,angTo(p.pos,o.pos));c.beginPath();c.arc(R.x-Math.sin(df)*(rr+1),R.y-Math.cos(df)*(rr+1),3,0,TAU);c.fill()}
@@ -1297,9 +1395,12 @@ document.addEventListener('pointerlockchange',()=>{const was=locked;locked=docum
 function setPause(on){state=on?'pause':'play';$('pause').hidden=!on;if(!on)lockPointer();mouse.l=mouse.r=false}
 const centerMouse=()=>{mouse.x=W/2;mouse.y=H*.42};
 document.addEventListener('mouseleave',centerMouse);
-$('start').onclick=()=>{centerMouse();initAudio();AC&&AC.resume();newGame();$('menu').hidden=true;state='play';lockPointer()};
+function startMission(key){centerMouse();initAudio();AC&&AC.resume();$('menu').hidden=$('end').hidden=true;newGame(key);state='play';lockPointer()}
+$('start').onclick=()=>startMission('defend');
+$('startRecon').onclick=()=>startMission('recon');
+$('toMenu').onclick=()=>{$('end').hidden=true;$('menu').hidden=false;state='menu'};
 $('resume').onclick=()=>setPause(false);
-$('again').onclick=()=>{centerMouse();$('end').hidden=true;newGame();state='play';lockPointer()};
+$('again').onclick=()=>startMission();
 
 // ---------- Pääsilmukka ----------
 let last=performance.now(),fpsVal=0,msVal=0,fpsN=0,fpsT=0;
@@ -1322,7 +1423,7 @@ function frameLoop(now){
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
 resize(); requestAnimationFrame(frameLoop);
-window.__rp={mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+window.__rp={mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>
