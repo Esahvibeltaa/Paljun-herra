@@ -132,6 +132,11 @@ const TYPES={
 const SENS={clutter:.45,notch:3,notchOwn:.25,notchSoft:4,micro:.25,gate:60,beam:.02,chaffMin:.35,decoyDop:.7,radar:950,ir:520,vis:380,seis:350,esm:1400,burn:180,jam:.4,escort:70,link:250,lockT:1.4,tick:.2,ghost:25,max:1600,idVis:1.6,idRadar:2.6};
 const MODES={combat:{name:'TAISTELU',speed:1,cool:1,ir:1,snd:1},silent:{name:'HILJAINEN',speed:.4,cool:1.35,ir:.55,snd:.35},off:{name:'SAMMUTETTU',speed:0,cool:2.6,ir:.12,snd:0}};
 const COVER_CELL=40,COVER_N=Math.ceil(WORLD.size/COVER_CELL);   // metsän peittävyysruudukko
+// Katsesektori: passiiviset sensorit (näkö, IR) tarkastelevat kerrallaan yhtä sektoria (half = puolileveys). pattern = sektorien
+// järjestys rintamasuunnasta (×45°): joka toinen katse eteen. dwell = viipymä (s). Sektorin ulkopuolella herkkyys peri, liike lisää
+// enintään move. near = matka, jolta kaikki huomataan. track = seurattujen kohteiden määrä, joita kamerat pitävät sektorista riippumatta.
+// detT / idT = havainnon / tunnistuksen kertymisaika selkeydellä 1 (s); decay = havainnon hiipuminen (1/s)
+const GAZE={half:PI/8,pattern:[0,-1,0,1,0,-2,0,2,0,-3,0,3,0,4],dwell:.5,peri:.2,move:.3,near:60,track:3,detT:.8,idT:2.5,decay:.1};
 // Optinen tunnistus: kohde tähtäimessä t·(d/ref)/sumu sekuntia → taso 3 ilman lähetystä. range = suurin matka (m)
 const OPT={range:650,t:1.2,ref:200};
 const RESTART=6;                                                     // käynnistysaika sammutuksesta (s)
@@ -394,7 +399,7 @@ function makeMech(typeKey,team,x,z,yaw,name,col){
   const T=TYPES[typeKey],C=PAL[team],L=HIP[T.legs],s=T.s,bird=T.legs==='bird';
   const m={id:++idSeq,T,team,name,col,pos:new THREE.Vector3(x,hAt(x,z),z),yaw,twist:0,pitch:0,speed:0,throttle:0,heat:0,phase:0,alive:true,
     locs:{},meshes:{},guns:[],muz:{},arm:{},target:null,hitFlash:0,smokeT:0,kills:0,dmgMul:team==='red'?.7:.85,acc:T.acc,deadT:0,
-    ided:new Set(),mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
+    ided:new Set(),cueA:0,cueT:-1,mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
     sig:{radar:0,ir:0,vis:0,snd:0,em:0},know:new Map(),lock:{t:null,time:0},linkOk:true,paints:false,
     cm:{chaff:CM.chaff,flare:CM.flare,decoy:CM.decoy},sensMul:1,coolMul:1,heatMul:1,legMul:1,sway:0,hasEcm:T.ecm,
     ai:{route:null,ri:0,post:null,beamT:0,beamFrom:null,ffT:0,t:rnd(1),strafe:rnd()<.5?1:-1,order:'free',hold:null,hurtT:0,cmT:0,cmKind:null,wp:null,inv:null,silent:false,hitT:-9,ecmT:0,spotT:0}};
@@ -536,7 +541,7 @@ function kill(m,src){
 function onAttacked(t,src){
   const ff=src.team===t.team;
   if(ff){if(src===player&&t.ai.ffT<=0){t.ai.ffT=8;radio(t,'ff')}return}
-  t.ai.hitT=gameT; if(t.team==='red'&&alert<2)setAlert(2);
+  t.ai.hitT=gameT; if(src.alive)cue(t,angTo(t.pos,src.pos),4); if(t.team==='red'&&alert<2)setAlert(2);
   // Osuman suunta paljastaa ampujan karkeasti (kontakti), ei tarkkaa sijaintia
   if(t!==player&&src.alive){const r=t.know.get(src);if(!r||r.lvl<1)t.know.set(src,{t:src,lvl:1,x:src.pos.x+rnd(-40,40),z:src.pos.z+rnd(-40,40),err:50,time:gameT,fake:false,esm:false,los:false,rr:0,ir:0,em:0})}
   if(t.team==='blue'&&t!==player&&t.locs.ct.hp<t.locs.ct.max*.4&&t.ai.hurtT<=0){t.ai.hurtT=25;radio(t,'hurt')}
@@ -756,8 +761,16 @@ function jammed(t){ // kohde itse tai sen lähellä oleva liittolainen häiritse
   return false;
 }
 const targets=[];
+// Katseen suunta (maailman kulma): kiertää sektorikaaviota, ja vihje (kontakti, osuma, datalinkki) saa joka toisen katseen
+function gazeAt(m){
+  const k=Math.floor((gameT+m.id*.37)/GAZE.dwell);
+  return m.cueT>gameT&&k%2?m.cueA:m.yaw+m.twist+GAZE.pattern[k%GAZE.pattern.length]*PI/4;
+}
+const cue=(m,a,dur)=>{m.cueA=a;m.cueT=gameT+dur};
 function observe(m,tick){
   const off=m.mode==='off'||m.restartT>0, now=gameT; center(m,_o); m.paints=false; m.pRadar=false;
+  const gz=gazeAt(m); let trk=0;
+  if(m.cueT<now)for(const [t,r] of picture(m))if(t.team!==m.team&&t.alive&&r.lvl>=2){const o=m.know.get(t);if(!o||o.lvl<2){cue(m,Math.atan2(r.x-m.pos.x,r.z-m.pos.z),3);break}}
   for(const t of targets){
     if(t.team===m.team)continue;
     tCenter(t,_tp); const d=Math.max(1,_o.distanceTo(_tp)); let rec=m.know.get(t);
@@ -770,21 +783,32 @@ function observe(m,tick){
           if(t===player&&d<SENS.radar*1.5){m.pRadar=true;m.pMotion=dop.motion;m.pSky=dop.sky}}   // tutkavaroitin kuulee etsivän tutkan
         if(!off){ir=SENS.ir*m.sensMul*t.sig.ir/d;esm=SENS.esm*m.sensMul*t.sig.em/d}
         vis=SENS.vis*t.sig.vis/d*fogVis(d)*(off?.8:1);
+        // Katse: sektorissa, lähellä tai jo seurannassa (rajallinen määrä) täysi herkkyys, muuten reunanäkö
+        let att=1;
+        if(rec&&rec.lvl>=2&&trk<GAZE.track)trk++;
+        else if(d>GAZE.near&&Math.abs(angDiff(gz,angTo(m.pos,t.pos)))>GAZE.half)att=GAZE.peri+GAZE.move*Math.min(1,Math.abs(t.speed||0)/8);
+        vis*=att; ir*=att;
       }
       if(!off&&Math.abs(m.speed)<1)seis=SENS.seis*m.sensMul*t.sig.snd/d;
     }
-    const best=Math.max(rr,ir,vis);
-    let lvl=best>=1?(vis>=SENS.idVis||(rr>=SENS.idRadar&&!t.isDecoy)?3:2):(seis>=1||esm>=1)?1:0;
-    if(lvl===2&&m.ided.has(t))lvl=3;   // optisesti tunnistettu pysyy tunnistettuna, kun kohde on seurannassa
+    // Passiivinen havainto ja tunnistus kertyvät ajan kanssa: selkeä kohde nopeasti, heikko hitaasti tai ei lainkaan
+    const pas=Math.max(ir,vis), vc=vis/SENS.idVis; let see=rec&&rec.see||0, idp=rec&&rec.idp||0;
+    see=pas>=1?Math.min(1.5,see+tick*Math.min(3,pas)/GAZE.detT):Math.max(0,see-tick*GAZE.decay);
+    if(vc>=.6)idp=Math.min(1,idp+tick*Math.min(2,vc)/GAZE.idT);
+    const det=rr>=1||(see>=1&&pas>=1);   // kertynyt havainto pitää silti nähdä nyt
+    let lvl=det?((idp>=1||rr>=SENS.idRadar||m.ided.has(t))&&!t.isDecoy?3:2):(seis>=1||esm>=1||(pas>=.5&&see>0))?1:0;
     if(t===player&&rr>=1)m.paints=true;
     if(!rec&&lvl===0)continue;
-    if(!rec){rec={t,lvl:0,x:t.pos.x,z:t.pos.z,err:0,time:-1e9,fake:false,esm:false};m.know.set(t,rec)}   // uusi kontakti ei saa tarkkaa sijaintia ilmaiseksi
-    if(t.isDecoy&&vis>=SENS.idVis)rec.fake=true;
+    if(!rec){rec={t,lvl:0,x:t.pos.x,z:t.pos.z,err:0,time:-1e9,fake:false,esm:false,see:0,idp:0};m.know.set(t,rec)}   // uusi kontakti ei saa tarkkaa sijaintia ilmaiseksi
+    rec.see=see;rec.idp=idp;
+    if(t.isDecoy&&idp>=1)rec.fake=true;
+    if(lvl===1&&rec.lvl<2&&m.cueT<now)cue(m,angTo(m.pos,t.pos),3);   // epämääräinen havainto kääntää katseen
     rec.los=los;rec.rr=rr;rec.ir=ir;rec.em=esm;
     if(dop){rec.dop=dop.dop;rec.sky=dop.sky;rec.vr=rr>=1?dop.vr:null}else rec.vr=null;
     if(lvl>=2){rec.x=t.pos.x;rec.z=t.pos.z;rec.err=0;rec.esm=false;const sp=t.isDecoy?0:t.speed;rec.vx=Math.sin(t.yaw||0)*sp;rec.vz=Math.cos(t.yaw||0)*sp}
     else if(lvl===1){
       if(seis>=1){rec.x=t.pos.x+rnd(-35,35);rec.z=t.pos.z+rnd(-35,35);rec.err=45;rec.esm=false}
+      else if(pas>=.5){rec.x=t.pos.x+rnd(-25,25);rec.z=t.pos.z+rnd(-25,25);rec.err=30;rec.esm=false}   // jotain näkyy, ei vielä varma
       else if(now-rec.time>3||rec.esm){ // pelkkä suunta: sijainti arvataan suuntaviivalta
         const a=angTo(m.pos,t.pos);rec.x=m.pos.x+Math.sin(a)*450;rec.z=m.pos.z+Math.cos(a)*450;rec.err=300;rec.esm=true;rec.bear=a;rec.ox=m.pos.x;rec.oz=m.pos.z}
     }
@@ -1299,6 +1323,7 @@ function drawRadar(c,p,fy,pic,dead){
   c.save();c.beginPath();c.arc(R.x,R.y,rr,0,TAU);c.clip();
   if(radarActive(p)){const sw=(gameT*2)%TAU;c.fillStyle='rgba(125,255,216,.08)';c.beginPath();c.moveTo(R.x,R.y);c.arc(R.x,R.y,rr,sw-.5,sw);c.fill()}
   c.strokeStyle=HC.dim;c.lineWidth=1;c.beginPath();c.moveTo(R.x,R.y);c.lineTo(R.x+Math.sin(p.twist)*rr,R.y-Math.cos(p.twist)*rr);c.stroke();
+  if(!dead){const g=-angDiff(fy,gazeAt(p))-PI/2;c.fillStyle='rgba(255,204,51,.12)';c.beginPath();c.moveTo(R.x,R.y);c.arc(R.x,R.y,rr,g-GAZE.half,g+GAZE.half);c.fill()}   // kameroiden katsesektori
   for(const [t,r] of pic){if(!t.alive||r.fake)continue;
     if(r.esm&&r.lvl===1){const a=toR(r.ox,r.oz),b=toR(r.ox+Math.sin(r.bear)*1600,r.oz+Math.cos(r.bear)*1600); // suuntaviiva
       c.strokeStyle='rgba(255,204,51,.7)';c.setLineDash([5,4]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([]);continue}
@@ -1359,9 +1384,11 @@ function drawDebug(c){ // rautalankanäkymä: signaalit, havaintotasot ja lukitu
       `T ${f1(S.radar)} IR ${f1(S.ir)} N ${f1(S.vis)} Ä ${f1(S.snd)} EM ${f1(S.em)}`,
       `sininen ${b?b.lvl+(b.fake?'h':''):'-'} · punainen ${r?r.lvl:'-'}${t.lock&&t.lock.t?` · lukko ${t.lock.t.name} ${f1(t.lock.time)}`:''}`,
       b&&b.dop!=null?`Doppler ${f1(b.dop)} · ${b.sky?'taivas':'välke'}${b.vr!=null?' · vr '+f1(b.vr):''}`:''];
-    lines.forEach((l,i)=>{c.fillStyle='#000c';c.fillText(l,s.x+1,s.y-30+i*13+1);c.fillStyle=t.team==='blue'?'#9fe8ff':'#ffb09a';c.fillText(l,s.x,s.y-30+i*13)})}
+    lines.forEach((l,i)=>{c.fillStyle='#000c';c.fillText(l,s.x+1,s.y-30+i*13+1);c.fillStyle=t.team==='blue'?'#9fe8ff':'#ffb09a';c.fillText(l,s.x,s.y-30+i*13)});
+    if(!t.isDecoy){const g=gazeAt(t);_a.y-=9;_b.set(_a.x+Math.sin(g)*40,_a.y,_a.z+Math.cos(g)*40);const o=project(_a),e=project(_b);   // katsesektorin suunta
+      if(o&&e){c.strokeStyle='#ffcc33';c.lineWidth=2;c.beginPath();c.moveTo(o.x,o.y);c.lineTo(e.x,e.y);c.stroke()}}}
   const r=PIC.red.get(player);c.textAlign='left';c.fillStyle='#fff';
-  c.fillText(`[F2] oma signaali T ${f1(player.sig.radar)} IR ${f1(player.sig.ir)} N ${f1(player.sig.vis)} Ä ${f1(player.sig.snd)} EM ${f1(player.sig.em)} · vihollisen tieto: ${r?r.lvl:'-'} · ${TH.sky?'siluetti':TH.notch?'lovessa':TH.paint.length?'näkyy Dopplerissa':'ei tutkia'}`,clamp(W*.11,60,140),LY.top+160);
+  c.fillText(`[F2] oma signaali T ${f1(player.sig.radar)} IR ${f1(player.sig.ir)} N ${f1(player.sig.vis)} Ä ${f1(player.sig.snd)} EM ${f1(player.sig.em)} · vihollisen tieto: ${r?r.lvl:'-'} · ${TH.sky?'siluetti':TH.notch?'lovessa':TH.paint.length?'näkyy Dopplerissa':'ei tutkia'}`,clamp(W*.11,60,140),LY.top+290);
 }
 function setWire(on){wire=on;for(const mt of [...matCache.values(),vcolMat,burntMat])mt.wireframe=on;outlineMat.visible=!on}
 
@@ -1423,7 +1450,7 @@ function frameLoop(now){
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
 resize(); requestAnimationFrame(frameLoop);
-window.__rp={mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+window.__rp={mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>

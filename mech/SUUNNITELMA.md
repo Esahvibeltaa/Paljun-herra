@@ -311,6 +311,27 @@ Tarkentaa kohtaa 1. Tavoite: jokaisella tehtävällä on seurauksia, ja piilolei
 - **Arviointiruutu**: tavoitteet ✓/✗, vihollisen tila lopussa, tuhot, osumatarkkuus, siipimiehet, oma rakenne, aika. Uudelleen tai valikkoon.
 - HUDissa vihollisen tila, epäilymittari ja tavoitelista vasemmassa yläkulmassa.
 
+### Katsesektori ja kertyvä havainto (v0.4.1)
+Kaikki robotit (myös pelaajan Vartija) skannaavat ympäristöä passiivisilla sensoreilla (näkö, IR) pala kerrallaan. Tutka toimii ennallaan, koska sillä on oma pyyhkäisynsä. Arvot taulukossa `GAZE`.
+- **Sektori 45°** (`half` 22,5°), viipymä 0,5 s. Järjestys rintamasuunnasta: 0, −45, 0, +45, 0, −90, 0, +90, 0, −135, 0, +135, 0, 180, eli joka toinen katse eteen. Koko kierros kestää 7 s.
+- **Reunanäkö** sektorin ulkopuolella: herkkyys 0,2, liikkuvalla kohteella enintään 0,5. Alle 60 metrin päässä kaikki huomataan.
+- **Seuranta**: enintään 3 jo havaittua kohdetta pysyy kameroilla sektorista riippumatta.
+- **Vihjeet ohjaavat katsetta**: epämääräinen havainto, osuma (ampujan suunta) ja datalinkin kohde, jota robotti ei itse näe, saavat joka toisen katseen 3–4 s ajan.
+- **Havainto kertyy**: `see += aika · selkeys / 0,8 s` (selkeys enintään 3), hiipuu 0,1/s. Taso 2 vaatii kertymän ja näköyhteyden juuri nyt. Heikko kohde (selkeys < 1) ei koskaan muutu seuratuksi, vaan näkyy korkeintaan epävarmana kontaktina.
+- **Tunnistus kertyy**: `idp += aika · min(2, näkö/1,6) / 2,5 s`, kun näkö ≥ 60 % tunnistusrajasta. Kaukana oleva tai sumuinen kohde tunnistetaan hitaasti, selkeä nopeasti. Tutkan tunnistus (rr ≥ 2,6) pysyy välittömänä.
+- **HUD**: tutkanäytöllä keltainen kiila näyttää omien kameroiden katseen; F2 näyttää jokaisen robotin katsesuunnan.
+
+Mitattu (Karhu paikallaan, Vartija taistelutilassa, paikallaan):
+
+| Suunta ja matka | Havaittu | Tunnistettu |
+|---|---|---|
+| Edessä 150 m | 1,1 s | 3,0 s |
+| Kyljessä 150 m | 5,0 s | 6,9 s |
+| Takana 150 m | 3,4 s | 6,5 s |
+| Edessä 300 m | ei (näkösignaali alle rajan) | – |
+
+Seuraus: vihollisen kylkeen tai taakse hiipiminen antaa useita sekunteja lisäaikaa, ja liike paljastaa reunanäölle.
+
 Hiottavaa: epäilyn nopeus (harjanteella seisova vartija näkee 200 metristä hiljaisessa tilassa olevan robotin parissa sekunnissa), siipimiesten hiiviskely (pysyvät muodostelmassa ja paljastavat helposti), partioreittien sijoittelu maaston mukaan.
 
 ### Toteutusjärjestys (rautalanka)
