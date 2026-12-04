@@ -81,6 +81,7 @@ const ctx2d=c=>c.getContext('2d',{willReadFrequently:true});
 
 // ---------- Säädettävät arvot ----------
 const WORLD={size:1400,seg:140,edge:.78};
+const RIDGE={scale:190,height:34,sharp:5};   // harjanteiden mittakaava (m), korkeus (m) ja terävyys (suurempi = kapeampi selänne)
 const CELL=WORLD.size/WORLD.seg, HALF=WORLD.size/2, NV=WORLD.seg+1;
 const SKY={top:0x26365a,mid:0x8a6f86,hor:0xeaa877,fog:0xd49d7c,sun:0xffe3b3};
 const OUTLINE=.24;               // ääriviivan paksuus (yksikköä)
@@ -193,6 +194,9 @@ function fbm(x,y){let s=0,a=1,f=1,n=0;for(let i=0;i<5;i++){s+=vnoise(x*f,y*f)*a;
 for(let j=0;j<NV;j++)for(let i=0;i<NV;i++){
   const x=-HALF+i*CELL,z=-HALF+j*CELL;
   let h=Math.pow(fbm(x/260+3.1,z/260+7.7),1.6)*95;
+  // Harjanteet: taitettu kohina (1-|2n-1|) teroitettuna antaa kapeat selänteet, joilla voi seistä siluettina taivasta vasten
+  const r=1-Math.abs(2*fbm(x/RIDGE.scale+11.3,z/RIDGE.scale+5.2)-1);
+  h+=Math.pow(r,RIDGE.sharp)*RIDGE.height;
   h*=clamp(Math.hypot(x,z)/220,.22,1);                       // tasaisempi laakso keskellä
   h+=smooth(WORLD.edge,1,Math.max(Math.abs(x),Math.abs(z))/HALF)*150; // reunavuoret
   HGT[j*NV+i]=h;

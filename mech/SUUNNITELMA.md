@@ -249,6 +249,68 @@ Tyylitelty litteä varjostus on Questille erinomainen valinta: ei tekstuureja, v
 
 ---
 
+## Pelin perusrunko (luonnos v0.4)
+
+Tarkentaa kohtaa 1. Tavoite: jokaisella tehtävällä on seurauksia, ja piiloleikki kannattaa myös talouden kannalta.
+
+### Pelisilmukka
+1. **Kampanjakartta**: alueet, rintamalinja, tiedustelutieto (varmat ja epävarmat merkinnät), tarjolla 2–3 tehtävää.
+2. **Valmistelu**: tehtävän tavoite, tunnettu vihollisasetelma (tiedustelun tarkkuus näkyy), sää ja vuorokaudenaika, siipimiesten roolit ja varustus.
+3. **Tehtävä** (10–20 min, sopii VR-istuntoon): lähestyminen → havaitseminen → taistelu tai ohitus → poistuminen.
+4. **Arviointi**: tavoitteet, saalis (romun ja osien keruu), vauriot, pilottien kokemus, rintaman muutos.
+5. **Halli**: korjaukset (raha + aika), varustemuutokset, täydennykset. Takaisin kampanjakarttaan.
+
+**Pääsuunnittelupäätös**: vauriot, ammukset ja vastatoimet siirtyvät tehtävästä toiseen. Siksi taistelun välttäminen on oikea vaihtoehto, ei pelkkä tyylipiste.
+
+### Kampanja
+- **Dynaaminen rintama** kiinteän tarinan sijaan: noin 12 aluetta, ja jokaisella on omistaja ja merkitys (tutka-asema, huoltovarasto, tykistö, silta).
+- Alueiden vaikutukset seuraaviin tehtäviin: tuhottu tutka-asema → vihollisella ei datalinkkiä sillä lohkolla; vallattu varasto → halvemmat korjaukset; vihollisen tykistö → aikaraja.
+- **Aika kuluu**: jokainen tehtävä vie päiviä, ja korjaus vie päiviä. Vihollinen etenee, jos sitä ei hidasteta. Tämä painostaa ottamaan riskejä ilman kovaa aikarajaa.
+- **Kertomus** kevyesti radion ja valmistelun kautta: komentaja, siipimiesten luonteet, vastapuolen ässäpilotti, joka toistuu.
+- Kampanjan pituus noin 15–25 tehtävää, voitto valtaamalla vihollisen esikunta-alue.
+
+### Talous (kevyt, kolme resurssia)
+| Resurssi | Saadaan | Kuluu |
+|---|---|---|
+| **Rahat** | tehtäväpalkkio, tiedustelun bonus (havaitsematta) | korjaukset, uudet aseet ja rungot |
+| **Osat** | saalis tuhotuista roboteista (tarkka tuho = paremmat osat) | aseiden ja komponenttien vaihto |
+| **Aika** (päivät) | – | korjaukset, matkat; vihollinen etenee |
+
+- Panssarin kulumisella ja rakennevauriolla on eri hinta: panssarilevy on halpa, rakenne ja komponentit kalliita.
+- Saalis riippuu tuhotavasta: reaktorin tai ohjaamon tuho jättää aseet ehjiksi, ammusvaraston räjähdys ei jätä mitään. Tämä palkitsee tarkkuuden ja vauriomallin ymmärtämisen.
+
+### Halli ja robotin rakentaminen
+- **Rungot**: kevyt (25–35 t), keski (40–55 t) ja raskas (60–80 t). Rungolla on kiinteä nopeus, rakenne, signaalit ja osakohtaiset paikkamäärät.
+- **Rajat**: paino (t), tila (paikat osittain), lämpö (jäähdyttimet), teho (reaktori: ECM ja tutka vievät tehoa).
+- **Panssari** osittain: paksuus (mm) ja tyyppi. Etu-, taka- ja kattojakauma on säädettävä. Kevyt takapanssari on aina riski.
+- **Sensoripaketti**: tutka (kantama ↔ havaittavuus), passiivinen IR, ESM ja seisminen anturi. Häiveominaisuudet (RCS-pinnoite, lämpösuojat) maksavat painossa ja jäähdytyksessä.
+- **Kuormat tehtäväkohtaisesti**: silppu, soihdut ja harhamaalit vievät paikkoja, eli asepaikka ja vastatoimi kilpailevat keskenään.
+
+### Pilotit ja siipimiehet
+- Neljä pilottia (pelaaja + 3), myöhemmin reservi. Taidot: **ampuminen**, **ohjaus**, **EW/sensorit**, **kurinalaisuus** (noudattaako hiljaisuuskäskyä vai ampuuko liian aikaisin).
+- Kokemus nostaa taitoja hitaasti. Luonteenpiirteet ovat kiinteitä (esim. Ahma kiirehtii, Routa varovainen).
+- **Haavoittuminen**: robotin tuho → pilotti heittoistuimella, sairaalassa X päivää; ohjaamon läpäisy voi tappaa. Valinta pelin alussa: "Rautamieli" (pysyvä kuolema) tai normaali.
+
+### Tehtävän rakenne
+- **Tavoitteet**: pää + sivutavoitteet (esim. "tuhoa tutka" + "pysy havaitsemattomana 3 min ajan").
+- **Saapuminen ja poistuminen**: poistumisalue kartalla. Voittoa ei tarvitse odottaa viimeiseen viholliseen; vetäytyminen on aina mahdollista ja säästää robotit.
+- **Vihollisen tilat**: partio → epäily (tarkistaa ESM-suuntiman tai äänen) → hälytys (datalinkki jakaa tiedon) → takaa-ajo. Pelaaja näkee hälytystason HUDissa.
+- **Vihollisen koostumus** rintaman ja tiedustelun mukaan. Tiedustelematon alue = epävarma valmistelutieto.
+
+### Vaikeustasot ja avustukset
+- Avustukset erikseen säädettävinä: kohdetietojen näyttö, tähtäysavustus, vauriomallin selitykset, VR-mukavuus.
+- Vaikeustaso muuttaa vihollisen tekoälyn tarkkuutta ja havaitsemisherkkyyttä, ei panssaria ("ei luotisieniä").
+
+### Toteutusjärjestys (rautalanka)
+| Vaihe | Sisältö | Valmis kun |
+|---|---|---|
+| v0.4 | Tehtävärakenne: tavoitteet, poistumisalue, vihollisen hälytystilat, arviointiruutu | yhden tehtävän voi voittaa välttämällä taistelun |
+| v0.5 | Pysyvä tila: vauriot ja ammukset siirtyvät, korjaukset rahalla ja ajalla, yksinkertainen halli (aseiden vaihto) | kolmen tehtävän ketju |
+| v0.6 | Kampanjakartta, alueiden vaikutukset, saalis tuhotavan mukaan | rintama liikkuu |
+| v0.7 | Rungot, paino- ja lämpörajat, panssarijakauma, pilottien taidot | oma robotti rakennettavissa |
+
+---
+
 ## Rautalankamalli (v0.2): mekaniikan hionta
 
 Prototyyppiä käytetään rautalankamallina: grafiikka pysyy yksinkertaisena, ja mekaniikat rakennetaan ja säädetään siinä. Kaikki säätöarvot ovat taulukoissa tiedoston alussa (`WPN`, `ARMOR_BASE`, `ARMOR_TYPES`, `CRIT`, `SENS`, `MODES`, `CM`, `TYPES`).
@@ -314,6 +376,8 @@ Mitattu (Karhun tutka → Vartija, 350 m):
 | 45° kulmassa | 2,71 | 1 | tunnistettu |
 | Poikittain, tutka liikkuu 20 m/s | 1,69 | 0,25 | seurattu |
 | Hidas lähestyminen, tutka liikkuu | 1,56 | 0,16 | seurattu |
+
+Maastossa on taitetusta kohinasta tehdyt kapeat harjanteet (`RIDGE`): harjanteella seisova ja alhaalta katsottu kohde on taivasta vasten noin 38 %:ssa asemista, satunnaisissa asemissa noin 8 %.
 
 Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä 70 %), soihdut IR-ohjusta vastaan 78 %.
 
