@@ -1,34 +1,254 @@
-# Rautaparvi – taisterobottipeli (prototyyppi)
+# Rautaparvi – pelisuunnitelma ja runko
 
-Ensimmäisen persoonan taisterobottipeli selaimessa. Grafiikka on tyyliteltyä, varjostettua polygonigrafiikkaa: litteät pinnat, kolmiportainen toon-valaistus ja tummat ääriviivat. Pelaaja ohjaa omaa robottiaan ohjaamosta, ja apuna on kolme tekoälyn ohjaamaa siipimiestä.
+Ensimmäisen persoonan taisterobottipeli selaimeen ja VR:ään (Meta Quest 3). Grafiikka on tyyliteltyä, varjostettua polygonigrafiikkaa. Pelaaja ohjaa omaa robottiaan ohjaamosta, ja hänellä on kolme tekoälyn ohjaamaa siipimiestä.
 
-- Tiedosto: `mech/index.html` (yksi tiedosto) + `mech/three.min.js` (Three.js r128, MIT, ks. `three.LICENSE`). Jos paikallinen kirjasto puuttuu, sivu lataa sen cdnjs:stä.
-- Testaus: Shift+F näyttää kehysnopeuden ja ruudun laskenta-ajan.
+**Pelin ydinajatus:** voittaja ei ole se, joka ampuu kovimmin, vaan se, joka näkee ensin eikä tule itse nähdyksi. Panssarointi ja aseiden läpäisy palkitsevat tähtäämisen ja kulmien käytön. Elektroninen sota ja piiloleikki palkitsevat kärsivällisyyden. Siipimiehet tekevät pelaajasta joukkueen johtajan.
 
-## Nykyinen sisältö (v0.1)
+**Realismin taso:** "sopivasti". Fysiikkaa ei simuloida, mutta jokaisella järjestelmällä on syy ja seuraus, jotka pelaaja ymmärtää. Nyrkkisääntö: jos pelaaja ei osaa selittää, miksi osuma ei läpäissyt tai miksi vihollinen löysi hänet, järjestelmä on liian monimutkainen tai sitä ei näytetä tarpeeksi selvästi.
 
-- **Ohjaus:** jalkojen suunta ja torson kääntö erikseen (W/S-kaasu jää päälle, A/D kääntää jalkoja, hiiri kääntää torsoa). Askeleet keinuttavat kameraa ja kuuluvat.
-- **Aseet:** kaksi keskilaseria (osuvat heti) ja kaksi ohjuspesää (hakeutuvat kohteeseen, kun se on lukittu). Lämpö nousee jokaisesta laukauksesta. Ylikuumeneminen sammuttaa robotin hetkeksi.
-- **Vauriomalli:** robotilla on osat torso, vasen käsi, oikea käsi ja jalat. Käden menetys vie siinä olevat aseet. Torson tai jalkojen tuhoutuminen kaataa robotin. Pahasti vaurioitunut jalka hidastaa.
-- **Siipimiehet (Kuikka, Ahma, Routa):** käskyt 1 hyökkää kohteeseeni, 2 muodostelmaan, 3 pitäkää asema, 4 vapaa tuli. Siipimiehet kiertävät kohdetta, tarkistavat näköyhteyden ja juttelevat radiossa (osumat, tapot, vauriot ja omat osumat).
-- **Viholliset:** Hukka (nopea, lintujalkainen tiedustelija), Karhu (keskiraskas) ja Jätti (raskas). Kolme aaltoa, joiden välissä tehdään kenttäkorjaus (+30 %).
-- **HUD:** ohjaamon kehys välimuistissa, tutka, kompassi, kaasu, lämpö, aseiden latausajat, oma vauriokaavio, siipimiesten tila, kohteen tiedot, osumamerkki ja osumasuunnan ilmaisin.
-- **Maailma:** tunturilaakso iltaruskossa: korkeuskenttämaasto, männyt, kivet, rauniot, sumu ja varjot. Maaston esineet on yhdistetty muutamaksi verkoksi.
+---
 
-## Suorituskyky
+## 1. Pelin rakenne
 
-- Maasto, puut ja esteet piirretään muutamalla piirtokutsulla (yhdistetyt verkot, vertex colors).
-- Hiukkaset ovat yhtä Points-oliota (kuusikulmaiset hiutaleet), ja laserit, välähdykset ja ohjukset tulevat valmiista pooleista.
-- Maastoon osuminen lasketaan korkeuskentästä askeltamalla, ei kolmioihin kohdistuvalla säteellä.
-- Ohjaamon kehys piirretään vain koon muuttuessa.
-- Materiaalit luodaan kerran väriä kohden (`toon()`-välimuisti).
+| Osa | Sisältö |
+|---|---|
+| **Kampanja** | Tehtäväsarja Kaamosharjun alueella. Robotit, siipimiehet ja varaosat kulkevat tehtävästä toiseen. Korjauksilla on hinta ja aika. |
+| **Robottihalli** | Rungon valinta, aseet, panssarin tyyppi ja jakauma, sensorit ja EW-laitteet. Paino-, tila- ja lämpörajat. |
+| **Tehtävä** | Valmistelu (kartta, tiedustelutieto, siipimiesten roolit) → taistelu → arviointi. |
+| **Pikataistelu** | Vapaa kartta ja vihollisasetelma testaamiseen ja harjoitteluun. |
 
-## Seuraavat ideat
+**Tehtävätyypit,** joissa EW on keskeinen:
+- **Tiedustelu:** tunnista kohteet jäämättä kiinni (havaitsemismittari täyttyy, kun sinut on huomattu)
+- **Väijytys:** odota sammutettuna ja iske saattueeseen
+- **Tutka-aseman tuhoaminen:** häirintätornit sokaisevat koko lohkon, kunnes ne tuhotaan
+- **Puolustus:** pidä laakso, tykistö ampuu vain tähystäjän merkitsemiin kohteisiin
+- **Saattue tai pelastus:** suojaa haavoittuvaa yksikköä, ja vihollisen EW-robotti katkaisee viestiyhteydet
 
-- Robottihalli ennen taistelua: aseiden ja panssarin valinta, eri runkotyypit
-- Tehtävät ja tavoitteet (saattue, tukikohdan puolustus, tiedustelu)
-- Siipimiesten kokemus ja persoonallisuudet, jotka kantautuvat tehtävästä toiseen
-- Lisää aseita: tykki (ammusvarasto), PPC, pitkän kantaman ohjukset
-- Maastoon kaupunkialue, joki ja sää (lumisade, yö ja valonheittimet)
-- Kosketusohjaus tai peliohjain
-- Windows-paketointi samalla tavalla kuin Paljun herrassa
+**Robottien roolit:** tiedustelija, EW-robotti, rynnäkkörobotti, tarkka-ampuja ja tulituki. Siipimiehille annetaan rooli ennen tehtävää (esim. Routa ajaa häirintärobottia).
+
+---
+
+## 2. Panssarointi, läpäisy ja vauriot
+
+### 2.1 Osumapaikat
+Robotilla on osat: **pää, keskitorso, vasen ja oikea torso, kädet ja jalat**. Torsoissa on erikseen **etu-, taka- ja yläpanssari**. Takapanssari on noin kolmasosa etupanssarista ja yläpanssari vielä ohuempi, joten selustaan ja ylhäältä iskevät ohjukset palkitaan.
+
+Jokaisella osalla on:
+- **panssarin paksuus** (mm, verrattavissa valssattuun teräkseen) ja **panssarityyppi**
+- **panssarin kunto**: osumat kuluttavat, joten sama kohta pettää lopulta
+- **sisärakenne**: kun se tuhoutuu, osa irtoaa tai robotti kaatuu
+- **komponentit**, joihin läpäisevä osuma voi kohdistua
+
+### 2.2 Osuman laskenta
+1. Osumapaikka saadaan todellisesta osumalaatikosta ja pinnan normaalista (ei satunnaisarvontaa).
+2. **Tehollinen paksuus** = paksuus ÷ cos(kulma) × panssarityypin kerroin kyseiselle vauriotyypille × kunto.
+3. Vauriotyypin mukaan:
+   - **Kineettinen:** jos kulma > kimmokekulma (noin 70°) ja läpäisy on niukka → **kimmoke**. Jos läpäisy > tehollinen paksuus → **läpäisy**: jäljelle jäävä energia vahingoittaa sisärakennetta, ja osuma voi osua lentoradalla oleviin komponentteihin. Muuten panssari kuluu.
+   - **Kumulatiivinen (HEAT):** läpäisy ei riipu etäisyydestä. Reaktiivinen panssari kumoaa osuman kerran solua kohden.
+   - **Energia (laser):** vaurio kertyy säteen ajalta samaan kohtaan, joten tähtäimen pitäminen paikallaan palkitaan. Ablatiivinen panssari ja savu heikentävät.
+   - **Räjähde (HE):** heikko läpäisy, mutta sirpaleet rikkovat ulkoisia osia (antennit, sensorit, jalkojen toimilaitteet). Vaikuttaa alueelle.
+   - **Ioni / EMP:** vähän rakennevauriota, mutta sensorit ja EW-laitteet häiriintyvät muutamaksi sekunniksi.
+4. Palaute pelaajalle: osumamerkki kertoo tuloksen (**läpäisy / kimmoke / ei läpäissyt / kriittinen**), ja kohteen vauriokaavio päivittyy.
+
+### 2.3 Panssarityypit
+| Tyyppi | Hyvä vastaan | Heikko vastaan | Muuta |
+|---|---|---|---|
+| Komposiitti | tasainen | – | perustyyppi |
+| Reaktiivinen | HEAT | kineettinen, HE (solut palavat) | kertakäyttöiset solut, raskas |
+| Ablatiivinen | energia | kineettinen | kuluu nopeasti |
+| Häiveverhoilu | – (pienentää tutkapoikkipinta-alaa) | kaikki | kallis korjata, kuluu osumista |
+
+### 2.4 Komponentit ja niiden vauriot
+| Sijainti | Komponentit | Vaurion vaikutus |
+|---|---|---|
+| Pää | ohjaamo, tutka, IR-sensori, viestilaitteet | sensorikantama pienenee, näyttö häiriintyy, siipimiesyhteys katkeilee |
+| Keskitorso | reaktori, gyroskooppi, ECM | lämmöntuotto kasvaa, tähtäin heiluu, kaatumisvaara, häirintä sammuu |
+| Sivutorsot | ammusvarasto, jäähdyttimet, aseet | ammusräjähdys (ellei suojakoteloa ole), jäähdytys heikkenee |
+| Kädet | aseet, toimilaitteet | ase tuhoutuu, tähtäyksen nopeus laskee |
+| Jalat | lonkka-, polvi- ja nilkkatoimilaitteet | ontuminen, hitaus, kaatuminen jyrkässä rinteessä |
+
+### 2.5 Aseet (alustava taulukko, kaikki arvot säädettävissä `WPN`-taulukossa)
+| Ase | Tyyppi | Läpäisy | Ohjaus / laukaisu | EW-alttius | Erityistä |
+|---|---|---|---|---|---|
+| Keskilaser | energia | polttaa | suora | savu | 0,6 s säde, paljon lämpöä |
+| Autotykki 30 mm | kineettinen | 60 → 40 mm (0 → 600 m) | suora, ammusten lentoaika | ei | ammukset, kimmokkeita |
+| Raidetykki | kineettinen | 150 mm | suora | ei | latautuu, iso sähkömagneettinen piikki paljastaa ampujan |
+| Tutkaohjus | HEAT | 120 mm | vaatii tutkalukituksen | silpu, häirintä | lukitus näkyy kohteen tutkavaroittimessa |
+| IR-ohjus | HEAT | 100 mm | laukaise ja unohda | soihdut | ei löydä sammutettua robottia |
+| Yläiskuohjus | HEAT | 140 mm (yläpanssari) | laserosoitin (oma tai siipimiehen) | savu, osoittimen katkaisu | kohde saa laservaroituksen |
+| Raketit | HE | 20 mm | ohjaamaton | ei | alueeseen vaikuttava, EW ei auta |
+| Ionitykki | ioni | 30 mm | suora | – | sokaisee sensorit 3 s |
+| Tykistö | HE | – | tähystäjän merkintä | merkinnän katkaisu | viive 6–10 s |
+
+### 2.6 Lämpö
+Lämpö on resurssi ja myös **paljastava signaali** (ks. luku 3). Aseet, reaktorin teho ja juoksu nostavat lämpöä. Vesi, varjo ja tehon pudotus jäähdyttävät. Ylikuumeneminen johtaa hätäsammutukseen tai, jos ohitus on päällä, sisäisiin vaurioihin.
+
+---
+
+## 3. Elektroninen sota ja piiloleikki
+
+### 3.1 Signaalit (miten robotti näkyy)
+Jokaisella robotilla on viisi signaalia, jotka lasketaan jatkuvasti:
+
+| Signaali | Mikä nostaa | Mikä laskee |
+|---|---|---|
+| **Tutka** (poikkipinta-ala) | koko, kulma (sivu > etu), avoin maasto | kyykky, harjanteen takana oleminen, häiveverhoilu, metalliraunioiden välke |
+| **Lämpö (IR)** | reaktorin teho, ampuminen, juoksu, kuumuus | sammutus, vesi, lumisade, kuumat lähteet ja palavat romut taustalla |
+| **Näkyvä** | etäisyys, valo, liike, laukausten välähdykset | metsä, savu, yö, sumu, maastoväritys |
+| **Ääni ja tärinä** | nopeus, raskas runko, laukaukset | hiipiminen (alle 30 % kaasu), pysähtyminen |
+| **Sähkömagneettinen** | oma aktiivinen tutka, ECM, radioliikenne, raidetykki | radiohiljaisuus, passiivisensorit |
+
+### 3.2 Sensorit (miten robotti näkee)
+- **Aktiivinen tutka:** pitkä kantama ja tarkka sijainti, mutta tutkavaroitin havaitsee sen noin 1,5-kertaiselta etäisyydeltä. Tutkan päälle laittaminen on kuin huutaisi metsässä.
+- **Passiivinen ESM / tutkavaroitin:** havaitsee lähettimet ja antaa vain suunnan (suuntaviiva tutkanäytöllä).
+- **IR-kamera:** keskikantama, vahva yöllä, heikko lumisateessa.
+- **Optiikka ja zoom:** tunnistaa tyypin, vaatii näköyhteyden ja valoa.
+- **Seisminen sensori:** havaitsee liikkuvat robotit ilman näköyhteyttä, mutta vain kun oma robotti seisoo paikallaan.
+- **Varoittimet:** tutka- (RWR), laser- (LWR) ja ohjusvaroitin (MAWS).
+
+**Havaitsemisen kaava (periaate):** havaitsemisen todennäköisyys kasvaa, kun signaali × sensorin herkkyys ÷ etäisyysvaimennus × ympäristökerroin ylittää kynnyksen. Näköyhteys tarkistetaan (maaston peittävyys) kaikille paitsi seismiselle. Tulos ei ole päällä/pois, vaan **tiedon laatu kasvaa ajan myötä.**
+
+### 3.3 Kohdetiedon tasot
+1. **Ei havaittu**
+2. **Kontakti:** suunta tai epätarkka alue (epävarmuusellipsi tutkalla)
+3. **Seurattu:** sijainti ja nopeus
+4. **Tunnistettu:** tyyppi ja varustus
+5. **Lukittu:** tulenjohtokelpoinen, ja ohjukset voivat hakeutua
+
+Tieto vanhenee, ellei sitä päivitetä: kohde muuttuu "viimeksi nähty" -haamuksi, jonka epävarmuus kasvaa. **Datalinkki** jakaa kontaktit parven kesken, joten siipimiehen näkemä vihollinen näkyy myös sinulle. Viestihäirintä katkaisee datalinkin.
+
+### 3.4 Elektroniset vastatoimet
+| Keino | Vaikutus | Vastakeino / hinta |
+|---|---|---|
+| **Kohinahäirintä** | vihollistutkan kantama lyhenee häirintäsektorissa | häirintä näkyy suuntaviivana, ja häirintälähteeseen hakeutuvat ohjukset löytävät sen. Läpäisyetäisyydellä tutka voittaa häirinnän. |
+| **Harhautushäirintä** | valekohteita ja lukitusten katkeaminen (etäisyysportin siirto) | ECCM ja taajuushyppely, suuri virrankulutus |
+| **Viestihäirintä** | katkaisee vihollisen datalinkin ja käskyt | paljastaa häiritsijän sijainnin |
+| **Silpu** | harhauttaa tutkaohjukset | rajoitettu määrä |
+| **Soihdut** | harhauttavat IR-ohjukset | rajoitettu määrä, näkyvät kauas |
+| **Monispektrisavu** | estää näön, IR:n ja laserit | estää myös oman tulen |
+| **Harhamajakka** | maahan pudotettava laite, joka matkii robotin signaaleja 30 s | yksi tai kaksi tehtävää kohden |
+| **ECCM** | ohittaa vihollisen häirinnän lähietäisyydellä | vie ECM-paikan |
+
+### 3.5 Tehotilat (piiloleikin ydin)
+| Tila | Nopeus | Lämpö | Tutka | Aseet | Huomio |
+|---|---|---|---|---|---|
+| Taistelu | 100 % | normaali | vapaa | kaikki | – |
+| Hiljainen kulku | 40 % | matala | pois | rajoitettu | ääni ja lämpö pienet |
+| Sammutus | 0 | jäähtyy nopeasti | pois | ei | lähes näkymätön IR:lle ja tutkalle, käynnistys 6 s |
+
+### 3.6 Tekoäly pelaa samoilla säännöillä
+Viholliset ja siipimiehet tietävät vain sen, mitä niiden sensorit ja datalinkki kertovat. Tämä on piiloleikin edellytys, eli tekoäly ei huijaa:
+- etsii viimeksi nähdystä paikasta ja tutkii ääniä ja tärinää
+- reagoi tutkavaroittimeen (hakeutuu suojaan tai sammuttaa tutkan)
+- käyttää häirintää ja harhamajakoita roolinsa mukaan
+- vaikeustaso säätää reaktioaikaa, tarkkuutta ja rohkeutta, ei tietoa
+
+### 3.7 Näkyvyys pelaajalle (luettavuus on pakollista)
+- **Oma signaalimittari:** viisi palkkia (tutka, IR, näkyvä, ääni, sähkömagneettinen) ja yhteenveto "kuinka helposti minut huomataan"
+- **Tutkanäyttö:** kontaktisymbolit tiedon tason mukaan, häirintäsuuntaviivat ja haamut
+- **Varoitukset:** "TUTKA KATSOO" ja "LUKITUS" erikseen äänellä ja valolla, ohjuksen suunta
+- Tehtävän jälkeen kartta, josta näkee missä sinut havaittiin ja millä sensorilla
+
+---
+
+## 4. Siipimiehet ja komentaminen
+
+**Käskyt** (pikavalikko, VR:ssä osoittamalla):
+- Hyökkää kohteeseeni / keskittäkää tuli
+- Muodostelmaan / suojatkaa minua
+- Siirry pisteeseen (osoitettu paikka maastossa)
+- Koukatkaa vasemmalta / oikealta
+- Pitäkää asema
+- Vapaa tuli / älkää ampuko ennen kuin minä
+- **Radiohiljaisuus** (tutka pois, hiljainen kulku)
+- **Häirintä päälle / pois**, harhamajakka pisteeseen
+- Merkitse kohde tykistölle
+- Vetäytykää
+
+**Persoonat:** Kuikka (rohkea, ampuu ensin), Ahma (varovainen, hyvä tähystäjä, leipoo), Routa (EW-asiantuntija, kuiva huumori). Kokemus kasvaa kampanjassa, ja tappiot ovat pysyviä, ellei pelaaja ehdi pelastaa pilottia.
+
+---
+
+## 5. VR-tuki: Meta Quest 3
+
+### 5.1 Periaatteet heti alusta
+- **WebXR Quest-selaimessa** (immersive-vr). Sama koodi toimii PC:llä selaimessa ja Quest Linkin kautta.
+- **Ohjaamo on 3D-malli myös työpöytäversiossa.** Mittaristo piirretään ohjaamon näyttöihin (canvas-tekstuurit), ei 2D-kerrokseksi kuvan päälle. Näin VR ja työpöytä jakavat saman käyttöliittymän. 2D-kerros jää vain valikoille ja tauolle.
+- **Simulaatio, syöte ja näkymä erotetaan toisistaan:** kiinteä simulaatioaskel (esim. 60 Hz), syötekerros (näppäimistö ja hiiri, peliohjain, XR-ohjaimet) ja näkymäkerros (työpöytäkamera tai XR-kamera).
+
+### 5.2 Ohjaus VR:ssä (Touch Plus -ohjaimet)
+| Ohjain | Toiminto |
+|---|---|
+| Vasen tikku | kaasu (eteen/taakse) ja jalkojen kääntö |
+| Oikea tikku | torson kääntö (portaaton tai porrastettu, valittavissa) |
+| Oikea liipaisin / kahva | aseryhmät 1 ja 2 |
+| Vasen liipaisin | aseryhmä 3 / laserosoitin |
+| A / B | kohteen valinta / tehotila |
+| X / Y | käskyvalikko (osoita ohjaimella kohdetta tai paikkaa) / vastatoimet |
+| Pään katse | tähtäys vaihtoehtona: torso seuraa katsetta, aseet kääntyvät katsesuuntaan |
+
+Myöhemmin: virtuaalinen ohjaussauva ja kaasuvipu, joihin tartutaan kädellä, sekä käsien seuranta.
+
+### 5.3 Mukavuus
+- Ohjaamo on vakaa viitekehys, mikä vähentää pahoinvointia. Siksi ohjaamo on aina näkyvissä.
+- **Ei kameran heiluntaa VR:ssä.** Askeleet ja osumat tuntuvat ohjaamon tärinänä, ohjainten värinänä ja äänenä.
+- Kääntymisen reunahämärrys (valinnainen) ja istuma-asennon keskitys.
+- Tekstien vähimmäiskoko noin 1,5° näkökulma. Näytöt noin 0,5–0,8 m päässä silmistä, ei ohuita viivoja.
+
+### 5.4 Suorituskykybudjetti (Quest 3)
+| Kohde | Tavoite |
+|---|---|
+| Kehysnopeus | 72 Hz vähintään, 90 Hz tavoite (11–13 ms) |
+| Piirtokutsut | ≤ 150 |
+| Kolmiot näkyvissä | ≤ 400 000 (molemmat silmät) |
+| Varjot | yksi lähivarjokartta (1024) tai läiskävarjot robottien alla |
+| Ääriviivat | vain roboteille, etäisyyden mukaan pois (LOD) |
+| Ohjaamon näytöt | päivitys 10–15 Hz porrastetusti, ei kaikkia joka kehys |
+| Hiukkaset | ≤ 1000, yksi piirtokutsu |
+| Lisäksi | kiinteä foveaatio, multiview kun käytettävissä, instanssoidut puut ja robottien osat |
+
+Tyylitelty litteä varjostus on Questille erinomainen valinta: ei tekstuureja, vähän muistia, värit kärkipisteissä.
+
+### 5.5 Testaus
+- Työpöydällä: WebXR-emulaattori (Metan Immersive Web Emulator) ja Playwright-testit työpöytätilasta.
+- Oikealla laitteella: Quest 3 -selain samassa verkossa tai julkaistusta osoitteesta. VR-tila pitää testata laitteella jokaisen virstanpylvään lopuksi, koska emulaattori ei mittaa suorituskykyä.
+- Windows-paketti (Neutralino/WebView2) ei tue WebXR:ää, joten VR toimii selaimen kautta.
+
+---
+
+## 6. Tekninen runko
+
+- **Three.js päivitetään** versiosta r128 tuoreeseen versioon (ES-moduulit importmapilla, ei käännösvaihetta). Uudempi WebXR-tuki, foveaatio ja multiview.
+- **Moduulit** yhden tiedoston sijaan: `sim/` (robotit, vauriot, sensorit, EW, tekoäly), `render/` (maasto, robotit, efektit, ohjaamo), `input/`, `ui/`, `data/` (aseet, rungot ja panssarit taulukoina). Artifact julkaistaan useana tiedostona.
+- **Data taulukoissa:** `WPN`, `CHASSIS`, `ARMOR`, `SENSOR`, `ECM`, `SIG` (signaalikertoimet). Tasapainotus ei vaadi koodimuutoksia.
+- **Deterministinen simulaatio** (kiinteä askel, siemenellinen satunnaisuus) helpottaa testausta ja tekee moninpelin mahdolliseksi myöhemmin.
+- **Sensorilaskenta harvemmin kuin kehys:** havaitseminen 5–10 Hz, näköyhteys välimuistissa, maaston peittävyys korkeuskentästä.
+
+---
+
+## 7. Virstanpylväät
+
+| # | Sisältö | Valmis kun |
+|---|---|---|
+| M0 | Runko: moduulit, uusi Three.js, kiinteä askel, syötekerros, **3D-ohjaamo ja WebXR-tila** | prototyyppi pyörii Questillä 72 Hz:llä ohjaamossa |
+| M1 | Vauriomalli: osumapaikat, kulmat, läpäisy, panssarityypit, komponentit | kimmokkeet ja läpäisyt näkyvät ja tuntuvat |
+| M2 | Signaalit ja sensorit, kohdetiedon tasot, tekoäly sensorien varassa | sammutettu robotti voi oikeasti piiloutua |
+| M3 | EW: häirintä, vastatoimet, ohjausten tyypit, varoittimet | tutkaohjus kumoutuu silpulla, ja häiritsijä paljastuu |
+| M4 | Siipimieskäskyt, VR-osoitus, persoonat ja radio | parven voi johtaa koukkaukseen ilman näppäimistöä |
+| M5 | Robottihalli ja kampanjan ensimmäiset 3 tehtävää | pelattava kokonaisuus |
+| M6 | Sisältö, ääni, sää ja yö, viimeistely | – |
+
+---
+
+## 8. Avoimet päätökset
+
+- **Moninpeli:** tuleeko joskus? Jos tulee, deterministinen simulaatio ja palvelinarkkitehtuuri on hyvä ottaa huomioon jo M0:ssa.
+- **Sävy:** vakava sotilassimulaattori vai nykyinen kuiva suomalainen huumori? (Suositus: vakava mekaniikka, huumori radiossa.)
+- **Istuen vai seisten VR:ssä:** suositus istuen (ohjaamo), seisten valinnaisena.
+- **Mixed reality:** Quest 3:n läpinäkyvyystilassa ohjaamo omassa olohuoneessa. Hauska lisä, ei ydinominaisuus.
+
+---
+
+## Nykyinen prototyyppi (v0.1)
+
+`mech/index.html` + `mech/three.min.js` (Three.js r128, MIT). Ohjaamonäkymä, toon-polygonigrafiikka, kaksi laseria ja kaksi ohjuspesää, lämpö, yksinkertainen osavauriomalli, kolme siipimiestä neljällä käskyllä, kolme vihollisaaltoa sekä 2D-HUD (tutka, kompassi, vauriokaavio, radio). Shift+F näyttää kehysnopeuden. Artifact: https://claude.ai/artifact/2aFCoKsQ8aaNQWWFxbXpYS
