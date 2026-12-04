@@ -249,6 +249,54 @@ Tyylitelty litteä varjostus on Questille erinomainen valinta: ei tekstuureja, v
 
 ---
 
-## Nykyinen prototyyppi (v0.1)
+## Rautalankamalli (v0.2): mekaniikan hionta
 
-`mech/index.html` + `mech/three.min.js` (Three.js r128, MIT). Ohjaamonäkymä, toon-polygonigrafiikka, kaksi laseria ja kaksi ohjuspesää, lämpö, yksinkertainen osavauriomalli, kolme siipimiestä neljällä käskyllä, kolme vihollisaaltoa sekä 2D-HUD (tutka, kompassi, vauriokaavio, radio). Shift+F näyttää kehysnopeuden. Artifact: https://claude.ai/artifact/2aFCoKsQ8aaNQWWFxbXpYS
+Prototyyppiä käytetään rautalankamallina: grafiikka pysyy yksinkertaisena, ja mekaniikat rakennetaan ja säädetään siinä. Kaikki säätöarvot ovat taulukoissa tiedoston alussa (`WPN`, `ARMOR_BASE`, `ARMOR_TYPES`, `CRIT`, `SENS`, `MODES`, `CM`, `TYPES`).
+
+**F2 = rautalankanäkymä:** pinnat ääriviivoina, ja jokaisen robotin päällä näkyvät signaalit (tutka, IR, näkyvä, ääni, sähkömagneettinen), kummankin puolen havaintotaso siitä sekä tutkalukitukset.
+
+### Toteutettu
+- **Vauriomalli:** 8 osaa, panssari edessä, takana ja ylhäällä, iskukulma, kimmoke (kineettinen > 68°), läpäisy, panssarin kuluminen, kolme panssarityyppiä, vaurion siirtyminen tuhoutuneesta osasta ja komponentit (reaktori, gyro, sensorit, jäähdytin, ECM, toimilaitteet, aseet, ammusvarastot, jotka voivat räjähtää).
+- **Aseet:** keskilaser (säde 0,5 s, vaurio kertyy kohtaan, jossa tähtäin pysyy), autotykki (3 laukauksen sarja, lentoaika, läpäisy heikkenee matkalla), tutkaohjus (vaatii lukituksen ja ohjautuu vain niin kauan kuin ampuja pitää lukituksen, tai hakeutuu häirintälähteeseen) ja IR-ohjus (laukaise ja unohda, mutta menettää kylmän kohteen).
+- **Signaalit ja sensorit:** tutka, IR, silmä, seisminen ja ESM; näköyhteys maastosta ja esteistä; metsien peittävyys; sumu. Havaintotasot: kontakti, seurattu, tunnistettu ja kadotettu haamu. Datalinkki jakaa tilannekuvan, ja vihollisen häirintä 250 m säteellä katkaisee sen.
+- **EW:** kohinahäirintä (vihollistutkan kantama −60 %, läpäisyetäisyys 180 m, suojaa myös 70 m säteellä olevia liittolaisia), silppu, soihdut ja harhamajakka (matkii robottia 30 s, silmä paljastaa sen läheltä).
+- **Varoittimet:** tutkavaroitin (TUTKA KATSOO, suunta), lukitusvaroitin ja ohjusvaroitin (suuntanuolet ja äänimerkki).
+- **Tehotilat:** taistelu, hiljainen (40 % nopeus, IR ×0,55, ääni ×0,35) ja sammutus (käynnistys 6 s).
+- **Tekoäly** käyttää vain omia sensoreitaan ja datalinkkiä: etsii kadotettuja kontakteja, partioi tiedustelutiedon varassa, käyttää silppua ja soihtuja ja kytkee häirinnän päälle, kun siihen lukitaan. Routa häiritsee jatkuvasti.
+- **Siipimieskäsky 5: hiljaisuus** (tutkat ja häirintä pois, hiljainen tila, tuli vain jos heitä ammutaan).
+- **Oma signaalimittari** ja arvio siitä, tietääkö vihollinen sinusta (PIILOSSA / EPÄILTY / HAVAITTU / KADOTETTU).
+
+### Suunnittelupäätökset hionnan aikana
+- **Maavälke:** paikallaan seisovan kohteen tutkasignaali ×0,45 (Doppler erottaa liikkuvat kohteet), ja metsä pienentää sitä edelleen. Ilman tätä sammutus ei piilottanut tutkalta lainkaan.
+- **Tutkan kantama on lineaarinen signaaliin nähden** (ei neliöjuuri). Tämä on pelattavuusratkaisu, jolla paikallaan oleminen ja häiveverhoilu tuntuvat.
+- **Kriittisiä osumia harvennettiin** (10 % + 30 % × ylijäämäläpäisy, reaktori kestää 3 osumaa). Muuten robotit kaatuivat liian usein reaktoriosumaan ennen rakenteen pettämistä.
+- **Uusi suuntakontakti ei saa tarkkaa sijaintia ilmaiseksi** (bugikorjaus).
+- **Havaintoarvio lasketaan jokaisen vihollisen omasta tiedosta**, koska häirintä voi katkaista niiden datalinkin.
+
+### Mitatut luvut (keskitorso, 200 m, 20 toistoa)
+| Kohde | Ase | Edestä | Edestä 45° | Takaa |
+|---|---|---|---|---|
+| Hukka (kevyt) | laser | 4 sädettä | 5 | 2 |
+| Vartija (keski) | laser | 8 | 8 | 5 |
+| Vartija | autotykki | 19 ammusta | 27 | 6,5 |
+| Vartija | tutkaohjus | 4 | 6 | 3 |
+| Jätti (raskas, reaktiivinen) | autotykki | 31 | 41 | 9 |
+| Karhu (reaktiivinen) | tutkaohjus | 5 | 6 | 3 |
+
+Havaitseminen (Karhu, aktiivinen tutka, avoin maasto):
+| Pelaaja | 450 m | 300 m | 200 m |
+|---|---|---|---|
+| liikkuu | havaittu | tunnistettu | tunnistettu |
+| sammutettu | ei havaittu | havaittu | havaittu |
+| häirintä päällä, tutka pois | vain suunta (ESM) | – | – |
+
+Vastatoimet: silppu harhauttaa noin 70 % tutkaohjuksista ja soihdut noin 75 % IR-ohjuksista. Soihdut eivät vaikuta tutkaohjuksiin.
+
+### Seuraavaksi hiottavaa
+- Pelituntuma: kestääkö laserin pitäminen kohteessa liian kauan? Onko autotykki edestä liian heikko?
+- Tekoälyn piiloleikki: viholliset pysähtyvät kuuntelemaan (seisminen sensori), ja siipimiehet ymmärtävät mennä metsään hiljaisuuskäskyllä.
+- Yläiskuohjus ja tähystäjän merkintä, tykistö
+- Kartta- ja tehtävätavoitteet (nyt vain aallot)
+
+## Prototyypin v0.1 sisältö
+`mech/index.html` + `mech/three.min.js` (Three.js r128, MIT). Ohjaamonäkymä, toon-polygonigrafiikka, siipimiehet, vihollisaallot ja 2D-HUD. Shift+F näyttää kehysnopeuden. Artifact: https://claude.ai/artifact/2aFCoKsQ8aaNQWWFxbXpYS
