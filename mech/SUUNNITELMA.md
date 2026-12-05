@@ -607,3 +607,12 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - Mech-pelin asetukset ovat kansiossa `desktop/mech/`: Neutralinon asetukset (ikkuna 1440×900, otsikko), LUEMINUT.txt ja kuvake. Kuvake on renderöity pelistä.
 - Paketissa ovat `index.html`, paikallinen `three.min.js` ja lisenssi, joten peli toimii ilman nettiä. Testattu puretusta arkistosta http-palvelimella ilman verkkoa: kampanja käynnistyy eikä virheitä tule. Vain Google-fontti korvautuu järjestelmän fontilla.
 - Jaettava lataus: `lataa/TyottomatRellestaa-Windows.zip`. Rakennetaan uudelleen aina, kun `mech/index.html` muuttuu ja Windows-versio halutaan päivittää.
+
+## VR, vaihe 1: WebXR-tila ja selainkäynnistin (v0.9, testaamatta laitteella)
+
+- **WebXR-tila:** pelilogiikka käyttää yhä `camera`-oliota. VR-piirto tehdään `xrCam`-kameralla, joka on `vrRig`-rungon lapsi. Runko asetetaan joka kehys pilotin silmään torson suuntaan. Viitetila on `local` (istuen, alkuasento = silmä). Ohjaamo piirretään omalla rungollaan (`ckRig`), ja molemmilla kameroilla on sama lähi- ja kaukotaso (0,1 / 2600 m).
+- **Mukavuus:** VR:ssä ei kameran heiluntaa, tärinää, kallistusta eikä hiiren vapaata katselua; pää kääntyy laseilla. Piirtosilmukka käyttää `renderer.setAnimationLoop`-kutsua, joten lasien kehystahti ohjaa peliä.
+- **Väliaikaiset ratkaisut:** 2D-mittaristo näkyy kojelaudan paneelina 15 Hz:n tahdilla (vaihe 2 siirtää mittarit oikeisiin näyttöihin), tähtäin on 3D-renkaana tähtäyspisteessä, eikä zoom-ikkunaa ole.
+- **Käyttö:** valikon "VR: on" -kytkin (näkyy vain, kun selain tukee VR:ää) aloittaa tehtävät laseissa. Esc poistuu VR:stä ja avaa tauon, josta "Resume in VR" palaa laseihin. Tehtävän loppu palauttaa näytölle. Näppäimistö ja hiiri ohjaavat edelleen (Touch-ohjaimet vaiheessa 3).
+- **Windows:** Neutralinon WebView2:ssa ei ole WebXR:ää. "Play in VR (opens browser)" avaa saman paikallisen osoitteen oletusselaimessa (`Neutralino.os.open`, asetukset `enableNativeAPI`, `nativeAllowList: os.open`, `injectGlobals`, `injectClientLibrary`). Paketti rakennetaan uudelleen vasta testauksen jälkeen.
+- **Testaus:** regressiotestit menevät läpi, kehysaika ennallaan, ja VR-napit ovat piilossa ilman VR-laitetta. VR-polkua ei voitu testata tässä ympäristössä: Quest-emulaattorin (IWER) käyttö ja Neutralinon Linux-ohjelman ajo estettiin.

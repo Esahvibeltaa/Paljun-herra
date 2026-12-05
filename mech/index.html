@@ -61,13 +61,14 @@ button.slot:hover{border-color:var(--hud)}button.slot.wait{background:var(--hud)
     <div><button id="startRecon">Recon: Silent Eye</button><p>Sneak over the ridge, identify four hostiles and come back. An alarm makes for a long evening.</p></div>
     <div><button id="start">Defense: Hold the Valley</button><p>Three assault waves. Retreat is allowed, but nobody writes songs about it.</p></div>
   </div>
-  <div class="row" style="margin:0 0 18px"><button id="ctlMenu" class="alt">Controls</button></div>
+  <div class="row" style="margin:0 0 18px"><button id="ctlMenu" class="alt">Controls</button><button id="vrBtn" class="alt" hidden aria-pressed="false">VR: off</button><button id="vrOpen" class="alt" hidden>Play in VR (opens browser)</button></div>
+  <p class="note" id="vrNote" hidden></p>
   <div class="keys" id="keyhelp"></div>
   <p class="note">Requires keyboard and mouse. Shift+F shows the frame rate.</p>
 </div></div>
 <div class="ov" id="pause" hidden><div class="card">
   <h2>Paused</h2><p class="sub">Reactor idling. The coffee maker is not.</p>
-  <div class="row"><button id="resume">Resume</button><button id="ctlPause" class="alt">Controls</button></div>
+  <div class="row"><button id="resume">Resume</button><button id="resumeVr" hidden>Resume in VR</button><button id="ctlPause" class="alt">Controls</button></div>
 </div></div>
 <div class="ov" id="controls" hidden><div class="card wide">
   <h2>Controls</h2><p class="sub">Click a slot, then press a key, mouse button or the wheel. A key already in use swaps places. Saved in this browser.</p>
@@ -82,6 +83,7 @@ button.slot:hover{border-color:var(--hud)}button.slot.wait{background:var(--hud)
   <p class="note" id="campNote" aria-live="polite"></p>
   <div class="row"><button id="campGo">Launch</button><button id="campBack" class="alt">Main menu</button><button id="campReset" class="alt">New campaign</button></div>
 </div></div>
+<div class="ov" id="vrOn" hidden><div class="card"><h2>In the headset</h2><p class="sub">The mission runs in VR. Keyboard and mouse still drive the mech. Esc leaves VR and pauses.</p></div></div>
 <div class="ov" id="end" hidden><div class="card">
   <h2 id="endTitle"></h2><div id="stats"></div>
   <div class="row"><button id="again">Retry</button><button id="toMenu">Main menu</button></div>
@@ -1742,7 +1744,7 @@ function updateGame(dt){
 const structPct=m=>Math.round(LOCS.reduce((s,k)=>s+Math.max(0,m.locs[k].hp),0)/LOCS.reduce((s,k)=>s+m.locs[k].max,0)*100);
 function finish(res){
   if(state==='end')return;
-  state='end'; outcome=res; setTimeout(stopSpeech,2500); document.exitPointerLock&&document.exitPointerLock();
+  state='end'; outcome=res; setTimeout(stopSpeech,2500); exitVR(); document.exitPointerLock&&document.exitPointerLock();
   const wing=wingmen().length, won=res==='win';
   for(const o of objs)if(o.bonus&&!o.failed&&won)o.done=true;
   $('endTitle').textContent=`${OUTCOME[res]}`;
@@ -1953,17 +1955,18 @@ function updateCamera(dt){
   cockpit.visible=player.alive&&state!=='menu';
   const p=player,s=p.T.s,fy=p.yaw+p.twist,sr=Math.min(1,Math.abs(p.speed)/12),h=Math.min(dt,.033);
   shake=Math.max(0,shake-dt*2.5);
+  if(inXR()){shake=0;CAM.y=CAM.vy=CAM.n=CAM.vn=CAM.tilt=CAM.lean=0}   // VR: ei heiluntaa eikä tärinää kameraan (mukavuus)
   CAM.vy+=(-WALK.camK*CAM.y-WALK.camC*CAM.vy)*h; CAM.y+=CAM.vy*h;
   CAM.vn+=(-WALK.camK*CAM.n-WALK.camC*CAM.vn)*h; CAM.n+=CAM.vn*h;
   CAM.tilt=approach(CAM.tilt,clamp(p.accel*WALK.tilt,-.05,.05),dt*.4);                 // kiihdytys painaa taakse, jarrutus eteen
   CAM.lean=approach(CAM.lean,clamp(-p.yawV*p.speed*WALK.lean,-.06,.06),dt*.3);           // kaarteessa kallistus ulospäin
   if(p.alive){
-    const sway=Math.sin(p.phase)*WALK.sway*sr, rx=Math.cos(fy), rz=-Math.sin(fy);       // painonsiirto jalalta toiselle
+    const sway=inXR()?0:Math.sin(p.phase)*WALK.sway*sr, rx=Math.cos(fy), rz=-Math.sin(fy);       // painonsiirto jalalta toiselle
     const E=HIP[p.T.legs].eye;   // sama silmäpiste kuin ulkomallin kuomussa
     camera.position.set(p.pos.x+Math.sin(fy)*E[1]*s+rx*sway,p.torso.position.y*s+p.pos.y+E[0]*s+CAM.y,p.pos.z+Math.cos(fy)*E[1]*s+rz*sway);
-    camera.rotation.set(p.pitch+CAM.n*.1+CAM.tilt+rnd(-1,1)*shake*.02,fy+PI+rnd(-1,1)*shake*.02,Math.sin(p.phase)*.01*sr+CAM.lean);
+    camera.rotation.set(p.pitch+CAM.n*.1+CAM.tilt+rnd(-1,1)*shake*.02,fy+PI+rnd(-1,1)*shake*.02,(inXR()?0:Math.sin(p.phase)*.01*sr)+CAM.lean);
     cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion); updatePilot(p);   // ohjaamo seuraa runkoa, pää kääntyy sen sisällä
-    if(HEAD.yaw||HEAD.pitch)camera.quaternion.multiply(_hq.setFromEuler(_he.set(HEAD.pitch,HEAD.yaw,0)));
+    if((HEAD.yaw||HEAD.pitch)&&!inXR())camera.quaternion.multiply(_hq.setFromEuler(_he.set(HEAD.pitch,HEAD.yaw,0)));
   }else{camera.position.y+=dt*Math.max(0,8-p.deadT*3);camera.rotation.x=approach(camera.rotation.x,-.9,dt*.8)}
   sky.position.copy(camera.position); sunDisc.position.copy(camera.position).addScaledVector(sunDir,2800); sunDisc.lookAt(camera.position);
   sun.position.copy(p.pos).addScaledVector(sunDir,400); sun.target.position.copy(p.pos);
@@ -2448,8 +2451,9 @@ addEventListener('contextmenu',e=>e.preventDefault());
 const releaseAll=()=>{for(const k in keys)keys[k]=false};
 addEventListener('blur',releaseAll);
 function lockPointer(){try{const r=renderer.domElement.requestPointerLock();r&&r.catch&&r.catch(()=>{})}catch(e){}}
-document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement===renderer.domElement;if(was&&!locked&&state==='play')setPause(true)});
-function setPause(on){state=on?'pause':'play';if(TTS)on?TTS.pause():TTS.resume();$('pause').hidden=!on;if(!on)lockPointer();releaseAll()}
+document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement===renderer.domElement;if(was&&!locked&&state==='play'&&!inXR()&&!VR.busy)setPause(true)});   // VR:ään siirtyminen vapauttaa hiiren
+function setPause(on){if(on&&inXR())return exitVR();   // VR:stä poistuminen keskeyttää (onVrEnd avaa tauon)
+  state=on?'pause':'play';if(TTS)on?TTS.pause():TTS.resume();$('pause').hidden=!on;if(!on)lockPointer();releaseAll()}
 // Ohjeet valikossa sidontojen mukaan
 const HELP=[()=>[`${K('fwd')} / ${K('back')}`,`throttle forward / back (stays set), ${K('stop')} stops`],()=>[`${K('left')} / ${K('right')}`,'turn legs'],
   ()=>['Mouse',`aim: the weapon gimbal moves ±10°, beyond that the torso turns (360°, ±20° up/down). ${K('center')} centers the torso on the legs`],
@@ -2498,7 +2502,7 @@ $('ctlPause').onclick=()=>showControls('pause');
 renderHelp();
 const centerMouse=()=>{mouse.x=W/2;mouse.y=H*.42};
 document.addEventListener('mouseleave',centerMouse);
-function startMission(key,camp){if(camp!==undefined)inCamp=camp;centerMouse();initAudio();AC&&AC.resume();$('menu').hidden=$('end').hidden=true;newGame(key);state='play';lockPointer()}
+function startMission(key,camp){if(camp!==undefined)inCamp=camp;if(VR.want)enterVR();centerMouse();initAudio();AC&&AC.resume();$('menu').hidden=$('end').hidden=true;newGame(key);state='play';lockPointer()}
 $('start').onclick=()=>startMission('defend',false);
 $('startRecon').onclick=()=>startMission('recon',false);
 $('toMenu').onclick=()=>{if(inCamp)return showCamp();stopSpeech();$('end').hidden=true;$('menu').hidden=false;state='menu'};
@@ -2567,11 +2571,63 @@ $('campGo').onclick=()=>{$('camp').hidden=true;startMission(CAMPAIGN[campSel],tr
 $('resume').onclick=()=>setPause(false);
 $('again').onclick=()=>startMission();
 
+// ---------- VR (WebXR, Quest 3 Linkin tai selaimen kautta) ----------
+// Pelilogiikka käyttää edelleen camera-oliota (silmä torson suuntaan). VR-piirrossa xrCam on vrRig-rungon lapsi:
+// runko asetetaan joka kehys pilotin silmään torson suuntaan ja lasit kääntävät katsetta sen sisällä ('local' = istuen,
+// alkuasento = silmä). Ohjaamo piirretään omalla rungollaan (ckRig) samassa asennossa. Molemmilla kameroilla on sama
+// lähi- ja kaukotaso, ettei XR:n syvyysalue vaihdu kesken kehyksen. Ei kameran heiluntaa (mukavuus).
+// hud = väliaikainen 2D-mittariston kuva paneelina kojelaudalla (vaihe 2 siirtää mittarit ohjaamon näyttöihin),
+// pTan = lasien pystysuoran puolikulman tangentti hiukkasten kokoon, reticle = 3D-tähtäimen koko suhteessa etäisyyteen.
+const VR={near:.1,far:2600,hudHz:15,hudW:.56,hudY:-.43,hudZ:-.6,hudTilt:-.6,pTan:1.1,reticle:.011,want:false,ok:false,busy:false,hudT:0};
+const vrRig=new THREE.Group(),xrCam=new THREE.PerspectiveCamera(70,1,VR.near,VR.far); vrRig.add(xrCam); scene.add(vrRig);
+const ckRig=new THREE.Group(),ckXrCam=new THREE.PerspectiveCamera(70,1,VR.near,VR.far); ckRig.add(ckXrCam); ckScene.add(ckRig);
+renderer.xr.enabled=true; renderer.xr.setReferenceSpaceType('local');
+const vrHudTex=new THREE.CanvasTexture(hud); vrHudTex.minFilter=THREE.LinearFilter;
+const vrHud=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:vrHudTex,transparent:true,fog:false,depthWrite:false}));
+vrHud.position.set(0,VR.hudY,VR.hudZ); vrHud.rotation.x=VR.hudTilt; vrHud.visible=false; cockpit.add(vrHud);
+const vrReticle=new THREE.Mesh(new THREE.RingGeometry(.7,1,24),new THREE.MeshBasicMaterial({color:HC.hud,fog:false,depthTest:false,transparent:true,opacity:.85}));
+vrReticle.renderOrder=9; vrReticle.visible=false; scene.add(vrReticle);
+const inXR=()=>renderer.xr.isPresenting;
+// Neutralino-ikkunassa (WebView2) ei ole WebXR:ää: nappi avaa saman paikallisen osoitteen oletusselaimessa (Edge/Chrome tukevat VR:ää)
+const NEU=!!window.Neutralino&&!/[?&]browser\b/.test(location.search);
+if(NEU)try{Neutralino.init()}catch(e){}
+function vrUi(){
+  $('vrBtn').hidden=!VR.ok; $('vrBtn').textContent=VR.want?'VR: on':'VR: off'; $('vrBtn').setAttribute('aria-pressed',VR.want);
+  $('vrOpen').hidden=VR.ok||!NEU; $('resumeVr').hidden=!VR.ok;
+  $('vrNote').hidden=!VR.ok&&!NEU; $('vrNote').textContent=VR.ok?(VR.want?'Missions start in the headset. Connect Quest 3 with Link or Air Link first.':''):NEU?'VR runs in Edge or Chrome: the button opens this game there. Keep this window open.':'';
+  if(VR.ok&&!VR.want)$('vrNote').hidden=true;
+}
+if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{VR.ok=ok;vrUi()}).catch(()=>{});
+vrUi();
+// kutsutaan napin käsittelijästä (vaatii käyttäjän eleen): requestSession heti, ennen ensimmäistä awaitia
+async function enterVR(){
+  if(!VR.ok||inXR()||VR.busy)return; VR.busy=true;
+  try{const ses=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
+    ses.addEventListener('end',onVrEnd); await renderer.xr.setSession(ses);
+    if(renderer.xr.setFoveation)renderer.xr.setFoveation(1);
+    const L=ses.renderState.baseLayer; pMat.uniforms.scale.value=(L?L.framebufferHeight:1800)/(2*VR.pTan);
+    vrHud.visible=true; $('vrOn').hidden=state!=='play';
+  }catch(e){$('vrNote').hidden=false;$('vrNote').textContent='Could not start VR: '+(e&&e.message||e)}
+  VR.busy=false;
+}
+function exitVR(){const s=renderer.xr.getSession&&renderer.xr.getSession();if(s)s.end().catch(()=>{})}
+function onVrEnd(){vrHud.visible=vrReticle.visible=false;$('vrOn').hidden=true;setTimeout(()=>{resize();if(state==='play')setPause(true)},0)}   // vasta kun renderöijä on palannut näytölle
+// runko pilotin silmään; 2D-mittaristo paneeliin hudHz-tahdilla; tähtäin 3D:nä tähtäyspisteeseen
+function updateVR(dt){
+  vrRig.position.copy(camera.position); vrRig.quaternion.copy(camera.quaternion); ckRig.position.copy(camera.position); ckRig.quaternion.copy(camera.quaternion);
+  const asp=hud.height/hud.width; vrHud.scale.set(VR.hudW,VR.hudW*asp,1);
+  if((VR.hudT-=dt)<=0){VR.hudT=1/VR.hudHz;vrHudTex.needsUpdate=true}
+  vrReticle.visible=!!player&&player.alive&&state==='play'&&aimDist>0;
+  if(vrReticle.visible){vrReticle.position.copy(aimPt);vrReticle.quaternion.copy(camera.quaternion);vrReticle.scale.setScalar(camera.position.distanceTo(aimPt)*VR.reticle)}
+}
+$('vrBtn').onclick=()=>{VR.want=!VR.want;vrUi()};
+$('vrOpen').onclick=()=>{try{Neutralino.os.open(location.origin+'/?browser')}catch(e){$('vrNote').hidden=false;$('vrNote').textContent='Could not open the browser: '+(e&&e.message||e)}};
+$('resumeVr').onclick=()=>{enterVR();setPause(false)};
+
 // ---------- Pääsilmukka ----------
 const rinfo={calls:0,tris:0};
 let last=performance.now(),fpsVal=0,msVal=0,fpsN=0,fpsT=0;
 function frameLoop(now){
-  requestAnimationFrame(frameLoop);
   const dt=Math.min(.05,(now-last)/1000); last=now; const t0=performance.now();
   if(state==='play'){
     playerUpdate(dt);
@@ -2586,15 +2642,16 @@ function frameLoop(now){
   else{const a=now/9000;camera.position.set(Math.sin(a)*160,hAt(Math.sin(a)*160,Math.cos(a)*160)+40,Math.cos(a)*160);camera.lookAt(0,20,0);sky.position.copy(camera.position);sunDisc.position.copy(camera.position).addScaledVector(sunDir,2800);sunDisc.lookAt(camera.position)}
   updateRain();
   cullChunks(camera.position,scene.fog.far+CHUNK.fogPad);
-  renderer.render(scene,camera); rinfo.calls=renderer.info.render.calls; rinfo.tris=renderer.info.render.triangles;   // pääkuva + varjokartta
+  const xr=inXR(); if(xr)updateVR(dt);
+  renderer.render(scene,xr?xrCam:camera); rinfo.calls=renderer.info.render.calls; rinfo.tris=renderer.info.render.triangles;   // pääkuva + varjokartta
   if(cockpit.visible){ckCam.position.copy(camera.position);ckCam.quaternion.copy(camera.quaternion);   // ohjaamo päälle omalla lähitasollaan
-    renderer.autoClear=false;renderer.clearDepth();renderer.render(ckScene,ckCam);renderer.autoClear=true;rinfo.calls+=renderer.info.render.calls}
-  if(zoom&&state!=='menu'&&player&&player.alive&&aimOnScreen())renderZoom(); else ZR.w=0;
+    renderer.autoClear=false;renderer.clearDepth();renderer.render(ckScene,xr?ckXrCam:ckCam);renderer.autoClear=true;rinfo.calls+=renderer.info.render.calls}
+  if(!xr&&zoom&&state!=='menu'&&player&&player.alive&&aimOnScreen())renderZoom(); else ZR.w=0;   // zoom-ikkuna vain näytöllä
   drawHUD(dt);
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
-resize(); requestAnimationFrame(frameLoop);
-window.__rp={get ms(){return msVal},get CAMP(){return CAMP},finish,showCamp,campSettle,CAMPAIGN,TREES,BLDS,damageWorld,worldImpact,burners,markMesh,rinfo,renderer,head:HEAD,BINDS,CM,flares,cans,cockpit,ckCtl,ckCam,ckScene,burstChaff,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+resize(); renderer.setAnimationLoop(frameLoop);   // VR:ssä lasien oma kehystahti
+window.__rp={get ms(){return msVal},VR,enterVR,exitVR,vrRig,xrCam,vrHud,vrReticle,get CAMP(){return CAMP},finish,showCamp,campSettle,CAMPAIGN,TREES,BLDS,damageWorld,worldImpact,burners,markMesh,rinfo,renderer,head:HEAD,BINDS,CM,flares,cans,cockpit,ckCtl,ckCam,ckScene,burstChaff,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>

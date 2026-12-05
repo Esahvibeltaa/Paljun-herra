@@ -6,13 +6,15 @@
   "documentRoot": "/resources/",
   "url": "/",
   "enableServer": true,
-  "enableNativeAPI": false,
+  "enableNativeAPI": true,
   "tokenSecurity": "one-time",
   "logging": {
     "enabled": false,
     "writeToLogFile": false
   },
-  "nativeAllowList": [],
+  "nativeAllowList": [
+    "os.open"
+  ],
   "modes": {
     "window": {
       "title": "Työttömät Rellestää",
@@ -28,7 +30,9 @@
       "enableInspector": false,
       "borderless": false,
       "resizable": true,
-      "exitProcessOnClose": true
+      "exitProcessOnClose": true,
+      "injectGlobals": true,
+      "injectClientLibrary": true
     }
   },
   "cli": {
