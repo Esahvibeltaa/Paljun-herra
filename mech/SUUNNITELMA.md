@@ -1,4 +1,4 @@
-# Rautaparvi – pelisuunnitelma ja runko
+# Työttömät Rellestää (työnimi, ent. Rautaparvi) – pelisuunnitelma ja runko
 
 Ensimmäisen persoonan taisterobottipeli selaimeen ja VR:ään (Meta Quest 3). Grafiikka on tyyliteltyä, varjostettua polygonigrafiikkaa. Pelaaja ohjaa omaa robottiaan ohjaamosta, ja hänellä on kolme tekoälyn ohjaamaa siipimiestä.
 
@@ -543,3 +543,12 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
   - Katon etuosassa on lasitettu kattoikkuna poikki- ja keskipuitteineen, ja kehyksessä kuomun punainen irrotuskahva. Oven kohdalla on jakopuite sivulasissa.
   - Istuimessa on khakinen pehmuste ja tummat panssaroidut sivusiivet. Kattoluukkua siirrettiin 5 cm taaksepäin kattoikkunan tieltä.
 - Kehysaika ennallaan (vertailu edelliseen versioon 2,7–3,9 vs 2,8–3,5 ms).
+
+## Ulko- ja sisämallin yhtenäisyys, pelin työnimi (v0.6.4)
+
+- Pelin työnimi on nyt **Työttömät Rellestää** (sivun otsikko ja valikko). Lopullinen nimi mietitään myöhemmin.
+- Kuomun runko (karmit, pilarit, kaltevat seinät, katto, kattoikkuna, lattia) rakennetaan yhdellä funktiolla `canopyShell`, jota käyttävät sekä ohjaamonäkymä että mechin ulkomalli. Muoto pysyy samana, kun sitä muutetaan.
+- Ulkomallissa ikkunoissa on tummennettu lasi ja katolla luukun kansi joukkueen väreissä. Sisämallissa ovat lisäksi niitit, kahvat, konsolit, istuin ja pilotti. Ulkokuomun geometria tehdään kerran joukkuetta kohden.
+- Vanha laatikkopää (2,8 × 1,5 m) poistettu. Kuomu on osuma-alue 'hd'.
+- Ohjaamo on torson etuyläkulmassa. Pilotin silmäpiste on taulukossa `HIP[jalat].eye` (torson koordinaateissa), ja sitä käyttävät sekä kamera että ulkomallin sijoitus. Siksi sisältä nähdyt ikkunat ovat oikeasti torson ulkopuolella.
+- Huomio: oikeassa mittakaavassa 1 m leveä ohjaamo on 16,5 m mechin päällä pieni koppi. Jos halutaan näyttävämpi pää, kuomun ympärille voi lisätä panssaroidun suojarungon (ei vaikuta sisänäkymään).
