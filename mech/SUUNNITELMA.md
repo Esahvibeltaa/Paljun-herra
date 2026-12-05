@@ -562,3 +562,12 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 
 - Ulkomallin kuomun ympärille lisättiin `canopyArmor`, jonka mitat ovat `CKA`-taulukossa. Panssari koostuu alaosan kaukalosta, joka kallistuu hieman sisäänpäin, ja leuasta, joiden yläreunassa on joukkueen korostevärinen lista. Lisäksi umpinaisten takasivujen päällä on poskilevyt. Ikkunat jäävät näkyviin aukoiksi.
 - Panssari on vain ulkomallissa. Se on ikkunoiden alareunan alapuolella ja takasivujen päällä, joten sisänäkymä ei muutu. Geometria tehdään kerran joukkuetta kohden kuten kuomussa, joten kehysaika ei muutu. Pelin panssariarvot (`ARMOR_BASE.hd`) ovat ennallaan.
+
+## Tuhoutuva maasto (v0.7)
+
+- **Puut ja rakennukset:** ovat edelleen yhdistetyissä verkoissa (piirtokutsuja ei tule lisää). `mergeParts` tallentaa jokaisen osan verteksialueen, ja tuhoutuessa vain kappaleen omat verteksit muunnetaan matriisilla (`xformProp`). Alkuperäiset tiedot otetaan talteen vasta ensimmäisellä muutoksella.
+- **Puut:** kaatuvat poispäin räjähdyksestä ja asettuvat rinteen mukaan. Lähellä räjähdystä ne hiiltyvät ja voivat palaa hetken. Robotti tallaa puut kulkusuuntaansa. Kaatunut puu ei enää peitä (`COVER`-ruudun peittävyys palautuu).
+- **Rakennukset:** kestävät vaurioita (`DESTR.bldHp`) ja sortuvat raunioksi: litistyvät, kallistuvat ja hiiltyvät. Sortuessa syntyy pölypilvi ja jyrinä, ja rauniot palavat 18–28 s. Törmäyssäde pienenee.
+- **Osumajäljet:** yksi instanssiverkko (enintään 180 jälkeä rengaspuskurissa) maaston normaalin suuntaisena. Koko asekohtaisesti (laser, tykki, ohjus, robotin tuho). Osa ohjus- ja tykkijäljistä savuaa 3–9 s. Jäljet piilotetaan lämpökuvasta.
+- **Vauriot ja kestot:** kaikki säteet, vauriot ja kestot ovat `DESTR`-taulukossa. Tulipalojen hiukkasia ei tuoteta yli 650 m:n päässä. Uusi tehtävä palauttaa maailman (`resetWorld`).
+- **Suorituskyky:** kehysaika ennallaan (noin 3,7 ms SwiftShaderilla, ennen ja jälkeen).

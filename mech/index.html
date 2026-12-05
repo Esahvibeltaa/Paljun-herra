@@ -391,7 +391,7 @@ const colliders=[]; // {x,z,r}
 function mergeParts(list,mat=vcolMat,rand=srnd){
   let n=0; const geos=list.map(p=>{const g=p.geo.index?p.geo.toNonIndexed():p.geo;n+=g.attributes.position.count;return g});
   const pos=new Float32Array(n*3),col=new Float32Array(n*3),v=new THREE.Vector3(),c=new THREE.Color(); let o=0;
-  geos.forEach((g,k)=>{const p=g.attributes.position,M=list[k].mat;
+  geos.forEach((g,k)=>{const p=g.attributes.position,M=list[k].mat; list[k].off=o/3; list[k].cnt=p.count;   // osan verteksialue (tuhoutuvat kappaleet)
     for(let i=0;i<p.count;i++){
       if(i%3===0){c.set(list[k].color).multiplyScalar(.92+rand()*.14)} // pinnan sävyvaihtelu
       v.fromBufferAttribute(p,i).applyMatrix4(M); pos[o]=v.x;pos[o+1]=v.y;pos[o+2]=v.z; col[o]=c.r;col[o+1]=c.g;col[o+2]=c.b; o+=3;
@@ -407,30 +407,36 @@ function spot(minR,maxSlope){ // satunnainen paikka, joka ei ole liian jyrkkä e
 }
 const blockMeshes=[];   // kivet ja rakennukset ruuduittain (säteet ja varjot)
 const COVER=new Float32Array(COVER_N*COVER_N).fill(1);   // näkyvän signaalin kerroin (1 = aukea)
+const coverCell=(x,z)=>clamp(((z+HALF)/COVER_CELL)|0,0,COVER_N-1)*COVER_N+clamp(((x+HALF)/COVER_CELL)|0,0,COVER_N-1);
+// Tuhoutuvat kappaleet: puut ja rakennukset ovat yhdistetyissä verkoissa; kappale muistaa omat verteksialueensa (segs),
+// ja tuhoutuessa vain ne muunnetaan matriisilla. TGRID = puut peittävyysruuduittain (läheisten haku).
+const TREES=[],BLDS=[],TGRID=Array.from({length:COVER_N*COVER_N},()=>[]);
+function addTree(x,y,z,s,cell,segs){const t={x,y,z,s,cell,segs,hp:0,state:0};TREES.push(t);TGRID[cell].push(t)}
+function addBuilding(x,y,z,w,d,h,col,segs){BLDS.push({x,y,z,h,rad:Math.hypot(w,d)/2,col,r0:col.r,segs,hp:0,state:0})}
 (()=>{
   // näkymättömät pohjat ja kannet pois (avoimet kartiot ja runko): puolet vähemmän kolmioita. Kaukainen puu = yksi kartio.
   const trunk=new THREE.CylinderGeometry(.35,.55,3,5,1,true),coneA=new THREE.ConeGeometry(3.3,6.5,6,1,true),coneB=new THREE.ConeGeometry(2.3,5,6,1,true),coneLo=new THREE.ConeGeometry(3.3,11,5,1,true);
   const parts=()=>chunks.map(()=>[]), treeHi=parts(), treeLo=parts(), block=parts();
   for(let i=0;i<1400;i++){const p=spot(60,6);if(!p)continue;const [x,z]=p,y=hAt(x,z),s=.9+srnd()*.6,r=srnd()*TAU;
     if(y>105||vnoise(x/140+11,z/140+5)<.55&&srnd()>.12)continue;   // puut kasvavat metsiköiksi, joihin voi piiloutua
-    COVER[clamp(((z+HALF)/COVER_CELL)|0,0,COVER_N-1)*COVER_N+clamp(((x+HALF)/COVER_CELL)|0,0,COVER_N-1)]*=.9;
-    const k=chunks.indexOf(chunkOf(x,z));
-    treeHi[k].push({geo:trunk,mat:mat4(x,y+1.5*s,z,r,s),color:0x4a3626},{geo:coneA,mat:mat4(x,y+6*s,z,r,s),color:0x2f4a32},{geo:coneB,mat:mat4(x,y+10*s,z,r+.5,s),color:0x3a5a38});
-    treeLo[k].push({geo:coneLo,mat:mat4(x,y+7*s,z,r,s),color:0x33503a});}
+    const cell=coverCell(x,z); COVER[cell]*=.9;
+    const k=chunks.indexOf(chunkOf(x,z)),hi=[{geo:trunk,mat:mat4(x,y+1.5*s,z,r,s),color:0x4a3626},{geo:coneA,mat:mat4(x,y+6*s,z,r,s),color:0x2f4a32},{geo:coneB,mat:mat4(x,y+10*s,z,r+.5,s),color:0x3a5a38}],
+      lo={geo:coneLo,mat:mat4(x,y+7*s,z,r,s),color:0x33503a};
+    treeHi[k].push(...hi); treeLo[k].push(lo); addTree(x,y,z,s,cell,[...hi,lo]);}
   const rock=new THREE.DodecahedronGeometry(1,0);
   for(let i=0;i<90;i++){const p=spot(50,14);if(!p)continue;const [x,z]=p,s=3+srnd()*7;
     block[chunks.indexOf(chunkOf(x,z))].push({geo:rock,mat:mat4(x,hAt(x,z)+s*.25,z,srnd()*TAU,s*(1+srnd()*.5),s*(.6+srnd()*.4),s),color:0x7f7a73}); colliders.push({x,z,r:s*1.1});}
   const box=new THREE.BoxGeometry(1,1,1);
   for(let i=0;i<16;i++){const p=spot(90,5);if(!p)continue;const [x,z]=p,y=hAt(x,z)-1.5,r=srnd()*PI;
     const w=14+srnd()*14,d=10+srnd()*10,h=8+srnd()*12,cr=Math.cos(r),sr=Math.sin(r);
-    const B=block[chunks.indexOf(chunkOf(x,z))];
-    B.push({geo:box,mat:mat4(x,y+h/2,z,r,w,h,d),color:0x8e8a82});
-    B.push({geo:box,mat:mat4(x+cr*w*.25,y+h+1.5,z-sr*w*.25,r,w*.5,3,d*.9),color:0x6d6a64}); // sortunut yläkerta
-    B.push({geo:box,mat:mat4(x,y+.6,z,r,w+2,1.2,d+2),color:0x5c5852});   // sokkeli
-    colliders.push({x,z,r:Math.max(w,d)*.55});}
+    const B=block[chunks.indexOf(chunkOf(x,z))],bp=[{geo:box,mat:mat4(x,y+h/2,z,r,w,h,d),color:0x8e8a82},
+      {geo:box,mat:mat4(x+cr*w*.25,y+h+1.5,z-sr*w*.25,r,w*.5,3,d*.9),color:0x6d6a64},   // sortunut yläkerta
+      {geo:box,mat:mat4(x,y+.6,z,r,w+2,1.2,d+2),color:0x5c5852}];                      // sokkeli
+    B.push(...bp); const col={x,z,r:Math.max(w,d)*.55}; colliders.push(col); addBuilding(x,y,z,w,d,h,col,bp);}
   chunks.forEach((ch,k)=>{
-    if(treeHi[k].length){ch.treeHi=mergeParts(treeHi[k]);ch.treeLo=mergeParts(treeLo[k]);ch.treeLo.castShadow=false;ch.treeHi.userData.therm=ch.treeLo.userData.therm=THERM.tree}
-    if(block[k].length){ch.block=mergeParts(block[k]);ch.block.userData.therm=THERM.rock;blockMeshes.push(ch.block)}});
+    if(treeHi[k].length){ch.treeHi=mergeParts(treeHi[k]);ch.treeLo=mergeParts(treeLo[k]);ch.treeLo.castShadow=false;ch.treeHi.userData.therm=ch.treeLo.userData.therm=THERM.tree;
+      for(const e of treeHi[k])e.mesh=ch.treeHi; for(const e of treeLo[k])e.mesh=ch.treeLo}
+    if(block[k].length){ch.block=mergeParts(block[k]);ch.block.userData.therm=THERM.rock;blockMeshes.push(ch.block);for(const e of block[k])e.mesh=ch.block}});
 })();
 
 // ---------- Hiukkaset: yksi Points-olio, kuusikulmaiset litteät hiutaleet ----------
@@ -515,6 +521,95 @@ function hitFx(p,n,dir,res,w,k=1){
     if(res==='crit'){sparks(p,14*k,22,1,.5,1.3,0xd8f4ff,0x4aa8ff,8);sfx('zap',p,.7)}
     sfx('crunch',p,.7)}
 }
+// ---------- Tuhoutuva maasto: puut kaatuvat, rakennukset sortuvat ja palavat, osumista jää jälkiä ja välillä savua ----------
+// blast = [säde m, vaurio] asekohtaisesti; puut kaatuvat poispäin räjähdyksestä tai robotin kulkusuuntaan (stomp = tallaussäde × koko).
+// burn = palaneen pinnan värikerroin, squash = rauniokasan korkeus suhteessa rakennukseen, fire/smoke = kesto (s) [min, max].
+const DESTR={treeHp:12,bldHp:160,fallAcc:4.5,treeLen:9,fallLift:.1,burn:.32,burnR:.6,treeFireP:.2,treeFire:[5,9],
+  squash:.3,tilt:.12,collapseT:1.6,bldFire:[18,28],colR:.55,stomp:2.4,smokeP:.35,smoke:[3,9],fireNear:650,
+  blast:{laser:[2.5,4],shell:[4,8],missile:[10,45],mech:[22,400]},mark:{laser:.9,shell:2.6,missile:4.5,mech:10},markMax:180,markLift:.2};
+const falling=[],collapsing=[],burners=[],dirtyGeo=new Set();
+// verteksialueen alkuperäiset tiedot talteen ensimmäisellä muutoksella (palautus uutta tehtävää varten)
+function segOrig(e){if(e.op)return; const g=e.mesh.geometry,a=e.off*3,b=a+e.cnt*3;
+  e.op=g.attributes.position.array.slice(a,b);e.on=g.attributes.normal.array.slice(a,b);e.oc=g.attributes.color.array.slice(a,b)}
+const _xv=new THREE.Vector3(),_xn=new THREE.Matrix3();
+// kappaleen verteksit = M × alkuperäiset; dark = värikerroin (1 = ennallaan)
+function xformProp(pr,M,dark){
+  _xn.getNormalMatrix(M);
+  for(const e of pr.segs){segOrig(e);const g=e.mesh.geometry,P=g.attributes.position.array,N=g.attributes.normal.array,C=g.attributes.color.array,a=e.off*3;
+    for(let i=0;i<e.cnt*3;i+=3){_xv.fromArray(e.op,i).applyMatrix4(M).toArray(P,a+i);_xv.fromArray(e.on,i).applyMatrix3(_xn).normalize().toArray(N,a+i);
+      for(let c=0;c<3;c++)C[a+i+c]=e.oc[i+c]*dark}
+    dirtyGeo.add(g)}
+}
+const _pm=new THREE.Matrix4(),_pq=new THREE.Quaternion(),_pt=new THREE.Matrix4(),_ps=new THREE.Matrix4(),_pa=new THREE.Vector3();
+// kierto akselin ympäri pisteen (x,y,z) kautta, valinnainen skaalaus (sx, sy) samasta pisteestä
+function pivotM(x,y,z,ax,ang,sx=1,sy=1){
+  _pm.makeTranslation(x,y,z).multiply(_pt.makeRotationFromQuaternion(_pq.setFromAxisAngle(ax,ang))).multiply(_ps.makeScale(sx,sy,sx)).multiply(_pt.makeTranslation(-x,-y,-z));return _pm}
+function fellTree(t,dx,dz,burn){
+  if(t.state)return; const l=Math.hypot(dx,dz)||1; t.state=1; t.ang=0; t.av=0; t.dark=burn?DESTR.burn:1;
+  t.ax=new THREE.Vector3(dz/l,0,-dx/l);   // akseli = ylös × kaatosuunta
+  const L=DESTR.treeLen*t.s,dh=hAt(t.x+dx/l*L,t.z+dz/l*L)-t.y; t.max=clamp(PI/2-Math.atan2(dh,L)-DESTR.fallLift,.8,2);   // lepää rinteen mukaisesti
+  COVER[t.cell]/=.9; falling.push(t);
+  if(burn&&rnd()<DESTR.treeFireP)burners.push({x:t.x,y:t.y+2,z:t.z,t:rnd(...DESTR.treeFire),size:.7,acc:0,fire:true});
+}
+function collapseBld(b){
+  if(b.state)return; b.state=1; b.t=0; b.ax=new THREE.Vector3(rnd(-1,1),0,rnd(-1,1)).normalize(); collapsing.push(b);
+  b.col.r=b.r0*DESTR.colR; _pa.set(b.x,b.y+b.h*.5,b.z); explosion(_pa,1.6); sfx('collapse',_pa,1.2);
+  for(let i=0;i<40;i++)emit(b.x+rnd(-b.rad,b.rad)*.7,b.y+rnd(b.h),b.z+rnd(-b.rad,b.rad)*.7,rnd(-6,6),rnd(1,6),rnd(-6,6),rnd(2.5,4.5),4,14,0x9a8f80,0x6a6258,1,.8,.75);   // pölypilvi
+  for(let i=0;i<3;i++)burners.push({x:b.x+rnd(-.4,.4)*b.rad,y:b.y+b.h*DESTR.squash,z:b.z+rnd(-.4,.4)*b.rad,t:rnd(...DESTR.bldFire),size:1.6,acc:0,fire:true});
+}
+// Vaurio pisteessä p säteellä r (vaimenee reunalle). dir = tallauksen kulkusuunta (muuten kaatuu poispäin p:stä)
+function damageWorld(p,r,dmg,dir){
+  const g0x=clamp(((p.x-r+HALF)/COVER_CELL)|0,0,COVER_N-1),g1x=clamp(((p.x+r+HALF)/COVER_CELL)|0,0,COVER_N-1),
+        g0z=clamp(((p.z-r+HALF)/COVER_CELL)|0,0,COVER_N-1),g1z=clamp(((p.z+r+HALF)/COVER_CELL)|0,0,COVER_N-1);
+  for(let gz=g0z;gz<=g1z;gz++)for(let gx=g0x;gx<=g1x;gx++)for(const t of TGRID[gz*COVER_N+gx]){if(t.state)continue;
+    const dx=t.x-p.x,dz=t.z-p.z,d=Math.hypot(dx,dz);if(d>r)continue;
+    if((t.hp+=dmg*(1-d/r))>=DESTR.treeHp*t.s)dir?fellTree(t,dir.x,dir.z,false):fellTree(t,dx||rnd(-1,1),dz||rnd(-1,1),d<r*DESTR.burnR)}
+  if(dir)return;
+  for(const b of BLDS){if(b.state)continue;const d=Math.hypot(b.x-p.x,b.z-p.z)-b.rad;if(d>r)continue;
+    if((b.hp+=dmg*(d<=0?1:1-d/r))>=DESTR.bldHp)collapseBld(b)}
+}
+// Osumajäljet: yksi instanssiverkko maastoon painettuja tummia läikkiä (rengaspuskuri); osa savuaa hetken
+const markMesh=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,2,32,32,31);
+  gr.addColorStop(0,'rgba(18,14,10,.95)');gr.addColorStop(.45,'rgba(34,28,22,.8)');gr.addColorStop(.75,'rgba(60,50,38,.35)');gr.addColorStop(1,'rgba(60,50,38,0)');
+  x.fillStyle=gr;x.beginPath();for(let i=0;i<=24;i++){const a=i/24*TAU,r=31*(.8+.2*hash(i,7));x.lineTo(32+Math.cos(a)*r,32+Math.sin(a)*r)}x.fill();   // rosoinen reuna
+  const g=new THREE.PlaneGeometry(1,1);g.rotateX(-PI/2);
+  const m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),DESTR.markMax);
+  m.count=0;m.frustumCulled=false;scene.add(m);return m})();
+let markI=0; const _mq=new THREE.Quaternion(),_mn=new THREE.Vector3(),_mu=new THREE.Vector3(0,1,0),_mm=new THREE.Matrix4(),_ms=new THREE.Vector3(),_mp=new THREE.Vector3(),_mr=new THREE.Quaternion();
+function addMark(p,size,smoky){
+  const y=hAt(p.x,p.z); if(p.y-y>1.5)return;   // vain maahan osuneet
+  _mn.set(hAt(p.x-1,p.z)-hAt(p.x+1,p.z),2,hAt(p.x,p.z-1)-hAt(p.x,p.z+1)).normalize();
+  _mq.setFromUnitVectors(_mu,_mn).multiply(_mr.setFromAxisAngle(_mu,rnd(TAU)));
+  const sz=size*rnd(.8,1.2); _mm.compose(_mp.set(p.x,y+DESTR.markLift,p.z),_mq,_ms.set(sz,1,sz));
+  markMesh.setMatrixAt(markI,_mm); markI=(markI+1)%DESTR.markMax; markMesh.count=Math.max(markMesh.count,markI||DESTR.markMax); markMesh.instanceMatrix.needsUpdate=true;
+  if(smoky&&rnd()<DESTR.smokeP)burners.push({x:p.x,y,z:p.z,t:rnd(...DESTR.smoke),size:size*.4,acc:0,fire:false});
+}
+// Aseen osuma maailmaan: jälki ja vaurio asetaulukon mukaan
+function worldImpact(p,kind,k=1){const [r,d]=DESTR.blast[kind];addMark(p,DESTR.mark[kind],kind!=='laser');damageWorld(p,r,d*k)}
+function updateWorld(dt){
+  for(let i=falling.length-1;i>=0;i--){const t=falling[i];t.av+=DESTR.fallAcc*dt;t.ang=Math.min(t.max,t.ang+t.av*dt);
+    xformProp(t,pivotM(t.x,t.y,t.z,t.ax,t.ang),t.dark);
+    if(t.ang>=t.max){t.state=2;falling.splice(i,1);_pa.set(t.x,t.y,t.z);sfx('timber',_pa,.6);
+      const tx=t.x-t.ax.z*DESTR.treeLen*t.s,tz=t.z+t.ax.x*DESTR.treeLen*t.s;for(let j=0;j<6;j++)emit(tx+rnd(-3,3),hAt(tx,tz)+.5,tz+rnd(-3,3),rnd(-3,3),rnd(1,3),rnd(-3,3),1.2,2,6,0x9a8a70,0x9a8a70,0,1,.5)}}
+  for(let i=collapsing.length-1;i>=0;i--){const b=collapsing[i];b.t+=dt;const k=Math.min(1,b.t/DESTR.collapseT),e=k*k*(3-2*k);
+    xformProp(b,pivotM(b.x,b.y,b.z,b.ax,e*DESTR.tilt,1+.12*e,1-(1-DESTR.squash)*e),1-.6*e);
+    if(k>=1){b.state=2;collapsing.splice(i,1)}}
+  for(const g of dirtyGeo){for(const a of ['position','normal','color'])g.attributes[a].needsUpdate=true;g.computeBoundingSphere()} dirtyGeo.clear();
+  // tulipalot ja savuavat jäljet: määrä hiipuu lopussa; kaukaiset eivät kuluta hiukkasia
+  for(let i=burners.length-1;i>=0;i--){const B=burners[i];if((B.t-=dt)<=0){burners.splice(i,1);continue}
+    if(Math.abs(B.x-camera.position.x)+Math.abs(B.z-camera.position.z)>DESTR.fireNear)continue;
+    const f=Math.min(1,B.t/4),s=B.size; B.acc+=dt*(B.fire?22:6)*f;
+    for(;B.acc>=1;B.acc--){
+      if(B.fire&&rnd()<.75)emit(B.x+rnd(-2,2)*s,B.y+rnd(s),B.z+rnd(-2,2)*s,rnd(-1,1),rnd(3,7)*s,rnd(-1,1),rnd(.5,.9),2.2*s,.6*s,0xffe27a,0xc8341a,-4,1.2,.9);
+      else emit(B.x+rnd(-1.5,1.5)*s,B.y+s*2,B.z+rnd(-1.5,1.5)*s,rnd(-1,1),rnd(3,6),rnd(-1,1),rnd(3,5),2.5*s+1,9*s+4,B.fire?0x2a2420:0x4a4440,0x7a7068,-.4,.5,.6)}}
+}
+function resetWorld(){
+  for(const pr of [...TREES,...BLDS])if(pr.state||pr.hp){pr.hp=0;if(!pr.state)continue;
+    if(pr.cell!=null&&pr.state)COVER[pr.cell]*=.9; if(pr.col)pr.col.r=pr.r0; pr.state=0;
+    for(const e of pr.segs){const g=e.mesh.geometry,a=e.off*3;g.attributes.position.array.set(e.op,a);g.attributes.normal.array.set(e.on,a);g.attributes.color.array.set(e.oc,a);dirtyGeo.add(g)}}
+  falling.length=collapsing.length=burners.length=0; markMesh.count=markI=0;
+  for(const g of dirtyGeo){for(const a of ['position','normal','color'])g.attributes[a].needsUpdate=true;g.computeBoundingSphere()} dirtyGeo.clear();
+}
 // Vaurioitunut robotti kipinöi ajoittain (rikkinäiset johdot)
 function damageSparks(m,dt){
   const broken=LOCS.some(k=>m.locs[k].dead)||m.locs.ct.hp<m.locs.ct.max*.35;
@@ -564,6 +659,8 @@ function sfx(kind,pos,vol=1){
   else if(kind==='clang'){env(.35,.4,.002);osc('square',310,180,.35);noise('bandpass',1200,.15,3)}
   else if(kind==='crunch'){env(.6,.45,.002);noise('lowpass',1600,.4).frequency.exponentialRampToValueAtTime(200,now+.4);osc('sawtooth',120,40,.3)}
   else if(kind==='zap'){env(.18,.25,.002);noise('highpass',4000,.22,1);osc('square',2200,600,.12)}
+  else if(kind==='timber'){env(.5,.9,.002);noise('bandpass',900,.25,3);osc('sine',70,35,.9)}                 // puun rusahdus ja tömähdys
+  else if(kind==='collapse'){env(.9,2.6,.05);noise('lowpass',500,2.6).frequency.exponentialRampToValueAtTime(50,now+2.5);osc('sine',55,25,2)}   // rakennuksen sortuminen
   else if(kind==='sizzle'){env(.12,.3,.02);noise('highpass',5000,.3,.7)}
 }
 
@@ -723,7 +820,7 @@ function destroyLoc(t,loc,src){
 }
 function kill(m,src){
   if(!m.alive)return;
-  m.alive=false; m.deadT=0; center(m,_a); explosion(_a,2);
+  m.alive=false; m.deadT=0; center(m,_a); explosion(_a,2); worldImpact(m.pos,'mech');
   for(const k of LOCS)removeFromHit(m.meshes[k]);
   m.root.traverse(o=>{if(o.isMesh&&o.material!==outlineMat)o.material=burntMat});
   m.torso.visible=true;
@@ -798,6 +895,7 @@ function updateBeams(dt){
       if(m===player){if(!b.res||RES_RANK[r.res]>RES_RANK[b.res])b.res=r.res;if(r.comp)popup('CRITICAL: '+r.comp,HC.bad)}}
     else if(h.decoy)destroyDecoy(h.decoy,true);
     if(!h.mech&&h.dist<g.w.range-1){emit(_b.x,_b.y,_b.z,0,0,0,.1,1.4,.8,0xffffff,0xffa040,0,0);   // maa hehkuu ja pölisee
+      if((b.markT=(b.markT||0)-dt)<=0){b.markT=.12;worldImpact(_b,'laser')}
       if(rnd()<.4)emit(_b.x,_b.y,_b.z,rnd(-3,3),rnd(2,5),rnd(-3,3),1,1,4,0x8a7a60,0x6a5a48,-.3,1,.5)}
   }
 }
@@ -820,7 +918,7 @@ function updateShells(dt){
       if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,S.w,1,S.owner,S.dist+h.dist);
         if(S.owner===player){stats.hits++;popup(...(r.comp?['CRITICAL: '+r.comp,HC.bad]:RES_TXT[r.res]))}
         hitFx(h.point,h.normal,_d,r.res,S.w,1);}
-      else{if(h.decoy)destroyDecoy(h.decoy,true);for(let i=0;i<4;i++)emit(_b.x,_b.y,_b.z,rnd(-5,5),rnd(3,9),rnd(-5,5),.6,1.5,3,0x9a8a70,0x6a5a48,8,1,.6)}
+      else{if(h.decoy)destroyDecoy(h.decoy,true);else worldImpact(_b,'shell');for(let i=0;i<4;i++)emit(_b.x,_b.y,_b.z,rnd(-5,5),rnd(3,9),rnd(-5,5),.6,1.5,3,0x9a8a70,0x6a5a48,8,1,.6)}
       S.on=false;S.mesh.visible=false;continue;
     }
     p.addScaledVector(S.vel,dt); S.vel.y-=dt*9; S.dist+=len;
@@ -858,7 +956,7 @@ function guided(M){
 }
 function missileBlast(M,p){
   flash(p,3,.25); for(let i=0;i<8;i++)emit(p.x,p.y,p.z,rnd(-10,10),rnd(2,12),rnd(-10,10),rnd(.3,.6),2,4,0xffe08a,0x6a3a20,0,2);
-  if(rnd()<.35)sfx('boom',p,.35); M.on=false;M.m.visible=false;
+  if(rnd()<.35)sfx('boom',p,.35); M.on=false;M.m.visible=false; worldImpact(p,'missile');
 }
 function updateMissiles(dt){
   for(const M of missiles){if(!M.on)continue;
@@ -988,7 +1086,7 @@ function updateDecoys(dt){
 }
 
 // ---------- Signaalit ja sensorit ----------
-const coverAt=(x,z)=>COVER[clamp(((z+HALF)/COVER_CELL)|0,0,COVER_N-1)*COVER_N+clamp(((x+HALF)/COVER_CELL)|0,0,COVER_N-1)];
+const coverAt=(x,z)=>COVER[coverCell(x,z)];
 const radarActive=m=>m.alive&&m.radarOn&&m.mode==='combat'&&m.restartT<=0;
 const isLocked=m=>!!m.lock.t&&m.lock.time>=SENS.lockT;
 const fogVis=d=>1-smooth(scene.fog.near,scene.fog.far,d)*.7;
@@ -1180,6 +1278,7 @@ function moveMech(m,dt){
   for(const o of mechs){if(o===m||!o.alive)continue;const dx=m.pos.x-o.pos.x,dz=m.pos.z-o.pos.z,rr=R+3.6*o.T.s,d2=dx*dx+dz*dz;if(d2<rr*rr&&d2>1e-4){const d=Math.sqrt(d2),k=(rr-d)/d*.5;m.pos.x+=dx*k;m.pos.z+=dz*k}}
   const lim=HALF*WORLD.edge+40; m.pos.x=clamp(m.pos.x,-lim,lim); m.pos.z=clamp(m.pos.z,-lim,lim);
   m.pos.y=hAt(m.pos.x,m.pos.z);
+  if(Math.abs(m.speed)>1){_v.set(fx*Math.sign(m.speed),0,fz*Math.sign(m.speed));damageWorld(m.pos,DESTR.stomp*s,99,_v)}   // tallaa puut kulkusuuntaan
   // Kävelyanimaatio: vaihe etenee nopeuden mukaan, askel ääni/pöly kun jalka laskeutuu
   const sr=Math.min(1,Math.abs(m.speed)/12), prev=m.phase;
   m.phase+=m.speed*dt*.3/s;
@@ -1320,7 +1419,7 @@ function renderZoom(){
   pMat.uniforms.scale.value=h*renderer.getPixelRatio()/(2*Math.tan(zcam.fov*PI/360));
   renderer.shadowMap.autoUpdate=false;   // varjokartta on jo laskettu pääkuvalle
   if(thermal){
-    if(!thHide.length)thHide.push(sky,sunDisc,points,rainMesh,zoneMesh,...beams.map(B=>B.m));
+    if(!thHide.length)thHide.push(sky,sunDisc,points,rainMesh,zoneMesh,markMesh,...beams.map(B=>B.m));
     const vis=thHide.map(o=>o.visible); for(const o of thHide)o.visible=false;
     const u=thMat.uniforms; u.sun.value.copy(sunDir); u.flat_.value=1-WX.irFlat*WX.rain; u.att.value=THERM.att+WX.irAtt*WX.rain;
     cullChunks(camera.position,Infinity); scene.overrideMaterial=thMat; zcam.layers.enable(1); const bg=scene.background; scene.background=null;
@@ -1493,7 +1592,7 @@ function clearWorld(){
   for(const M of missiles){M.on=false;M.m.visible=false}
   for(const S of shells){S.on=false;S.mesh.visible=false}
   for(const B of beams)B.m.visible=false;
-  P.life.fill(0);
+  P.life.fill(0); resetWorld();
 }
 function newGame(key){
   if(key)misKey=key; mission=MISSIONS[misKey];
@@ -2339,7 +2438,7 @@ function frameLoop(now){
     updateSensors(dt);
     for(const m of mechs)if(m.alive&&m!==player)aiUpdate(m,dt);
     for(const m of mechs){updateMech(m,dt);moveMech(m,dt)}
-    updateBeams(dt); updateShells(dt); updateMissiles(dt); updateDecoys(dt); updateSmoke(dt); updateThreats(dt); updateGame(dt);
+    updateBeams(dt); updateShells(dt); updateMissiles(dt); updateDecoys(dt); updateSmoke(dt); updateWorld(dt); updateThreats(dt); updateGame(dt);
     hurtT=Math.max(0,hurtT-dt);
   }
   if(state!=='pause'){updateParticles(dt);updateFx(dt)}
@@ -2355,7 +2454,7 @@ function frameLoop(now){
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
 resize(); requestAnimationFrame(frameLoop);
-window.__rp={get ms(){return msVal},rinfo,renderer,head:HEAD,BINDS,CM,flares,cans,cockpit,ckCtl,ckCam,ckScene,burstChaff,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+window.__rp={get ms(){return msVal},TREES,BLDS,damageWorld,worldImpact,burners,markMesh,rinfo,renderer,head:HEAD,BINDS,CM,flares,cans,cockpit,ckCtl,ckCam,ckScene,burstChaff,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>
