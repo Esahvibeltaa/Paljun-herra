@@ -466,3 +466,12 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - Mechtyypit: Warden, Wolf, Bear, Whisper, Giant (sisäiset avaimet ennallaan). Siipimiesten kutsumerkit Kuikka/Ahma/Routa säilyvät.
 - Tutkavaroitin on nyt **EWR** (electronic warning receiver), myös koodissa (`EWR`, `drawEWR`, `LY.ewr`).
 - Siivous: scope-analyysi (acorn + eslint-scope) ei löytänyt kuin muutaman kuolleen muuttujan: `heatBeepT`, käyttämätön `m.pRadar`-lippu (korvattu `pRadarT`:llä), turhat silmukkamuuttujat EWR-piirrossa.
+
+## Tähtäin, gimbaali ja zoom (v0.5-luonnos)
+
+- Torso kääntyy tykkitornin tapaan 360° jalkoihin nähden ja ±20° pystysuunnassa (`AIM`).
+- Aseiden gimbaali: tähtäin liikkuu ±10° (20×20°) torson suunnasta ennen kuin torso lähtee kääntymään (1,2 rad/s sivulle, 0,7 rad/s pystyyn). Rajan sisällä torso keskittyy hitaasti tähtäyspisteeseen tähtäimen liikkumatta, joten gimbaalin vara palautuu. C kääntää torson jalkojen suuntaan.
+- Zoom (V): pois → 4× → 8×. Suurennettu kuva piirretään toisella kameralla saksittuna tähtäimen ympärille, kulmissa |‾ ‾| / |_ _| -merkit, 1°:n jaot, etäisyysmittari (RNG) ja valitun kohteen sulut zoomin mittakaavassa. Maailmamerkit rajataan pois ikkunan alueelta. Hiiri on zoomattuna tarkempi (herkkyys / suurennos).
+- Zoom pidentää optisen tunnistuksen kantamaa (`ZOOM.idRange` 1 / 1,5 / 2): 550 m tunnistus onnistuu 8×-zoomilla.
+- HUD: nopeus km/h ja kaasu (vasen asteikko), korotus ±30° torson rajoineen (oikea), torson kierto L/R asteina, gimbaalin rajan kulmamerkit, etäisyys tähtäimen alla. Lukemat ääriviivatekstinä (`hudText`).
+- Suorituskyky: zoom-kuva käyttää pääkuvan varjokarttaa. Ohjelmistorenderöinnissä kehysaika 2,5 → 5,5 ms, koska maasto on yksi 85 000 kolmion verkko eikä rajaudu pois kapeasta näkymästä. Näytönohjaimella lisäkuorma on pieni. Jatkossa maaston paloittelu auttaisi molempia kameroita.

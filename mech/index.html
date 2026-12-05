@@ -47,7 +47,8 @@ button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
   <div class="keys">
     <b>W / S</b><span>throttle forward / back (stays set), X stops</span>
     <b>A / D</b><span>turn legs</span>
-    <b>Mouse</b><span>torso twist and aim, C centers the torso</span>
+    <b>Mouse</b><span>aim: the weapon gimbal moves ±10°, beyond that the torso turns (360°, ±20° up/down). C centers the torso on the legs</span>
+    <b>V</b><span>sight zoom: off → 4× → 8× (zoom also extends optical ID range)</span>
     <b>Left / right button</b><span>medium laser (hold the aim steady) / autocannon</span>
     <b>Space / F</b><span>radar missile (needs radar lock) / IR missile (needs heat lock)</span>
     <b>R</b><span>select target from your own picture</span>
@@ -141,6 +142,11 @@ const COVER_CELL=40,COVER_N=Math.ceil(WORLD.size/COVER_CELL);   // metsän peitt
 const GAZE={half:PI/8,pattern:[0,-1,0,1,0,-2,0,2,0,-3,0,3,0,4],dwell:.5,peri:.2,move:.3,near:60,track:3,detT:.8,idT:2.5,decay:.1};
 // Optinen tunnistus: kohde tähtäimessä t·(d/ref)/sumu sekuntia → taso 3 ilman lähetystä. range = suurin matka (m)
 const OPT={range:650,t:1.2,ref:200};
+// Tähtäys: torso kääntyy tykkitornin tapaan 360° ja ±20° pystyyn; aseiden gimbaali liikkuu ±10° ennen kuin torso lähtee seuraamaan.
+// lead = kuinka paljon hiiren tavoite saa karata gimbaalin rajan yli, recenter = torson hidas keskitys tähtäyspisteeseen (tähtäin ei liiku)
+const AIM={gimbal:10*PI/180,pitchMax:20*PI/180,lead:30*PI/180,slewYaw:1.2,slewPitch:.7,recenter:.3,sens:.0022};
+// Zoom: suurennettu kuva tähtäimen ympärille (koko suhteessa näytön korkeuteen); optinen tunnistus ulottuu kauemmas
+const ZOOM={mag:[1,4,8],names:['OFF','4×','8×'],w:.36,h:.25,idRange:[1,1.5,2]};
 // Kävelyn massa ja inertia. Kiihtyvyydet skaalautuvat massalla (mass/50 t). acc/brake = nopeuden muutos (m/s²), turnAcc = kääntymisnopeuden
 // muutos (rad/s²), slope = ylämäen hidastus (korkeusero/matka), camK/camC = ohjaamon jousi ja vaimennus, kick = askeleen isku,
 // nod = askeleen nyökkäys, sway = painonsiirto sivulle (m), tilt = kiihdytyksen kallistus, lean = kaarrekallistus
@@ -485,7 +491,7 @@ function makeMech(typeKey,team,x,z,yaw,name,col){
   const T=TYPES[typeKey],C=PAL[team],L=HIP[T.legs],s=T.s,bird=T.legs==='bird';
   const m={id:++idSeq,T,team,name,col,pos:new THREE.Vector3(x,hAt(x,z),z),yaw,twist:0,pitch:0,speed:0,throttle:0,heat:0,phase:0,alive:true,
     locs:{},meshes:{},guns:[],muz:{},arm:{},target:null,hitFlash:0,smokeT:0,kills:0,dmgMul:team==='red'?.7:.85,acc:T.acc,deadT:0,
-    scanW:0,scanOff:0,pRadarT:-99,ided:new Set(),call:name,lead:false,talkT:-99,sparkT:1,yawV:0,turnCmd:0,accel:0,cueA:0,cueT:-1,mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
+    scanW:0,scanOff:0,aimY:0,aimP:0,gx:0,gy:0,pRadarT:-99,ided:new Set(),call:name,lead:false,talkT:-99,sparkT:1,yawV:0,turnCmd:0,accel:0,cueA:0,cueT:-1,mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
     sig:{radar:0,ir:0,vis:0,snd:0,em:0},know:new Map(),lock:{t:null,time:0},linkOk:true,paints:false,
     cm:{chaff:CM.chaff,flare:CM.flare,decoy:CM.decoy},sensMul:1,coolMul:1,heatMul:1,legMul:1,sway:0,hasEcm:T.ecm,
     ai:{chatT:rnd(8,25),route:null,ri:0,post:null,beamT:0,beamFrom:null,ffT:0,t:rnd(1),strafe:rnd()<.5?1:-1,order:'free',hold:null,hurtT:0,cmT:0,cmKind:null,wp:null,inv:null,silent:false,hitT:-9,ecmT:0,spotT:0}};
@@ -1111,7 +1117,38 @@ function aiUpdate(m,dt){
 // ---------- Pelaaja ----------
 const keys={},mouse={l:false,r:false,dx:0,dy:0,x:0,y:0};
 let optT=0,optOf=null,optNeed=1,hintLock=false,locked=false,shake=0,hurtDir=0,hurtT=0,showFps=false,wire=false,warnT=0;
-const aimPt=new THREE.Vector3(); let hoverMech=null;
+const aimPt=new THREE.Vector3(); let hoverMech=null,zoom=0,aimDist=0;
+// Hiiri siirtää tavoitesuuntaa (aimY/aimP jalkoihin nähden). Torso kääntyy nopeasti vain, kun tavoite on gimbaalin rajan ulkopuolella,
+// muuten se keskittyy hitaasti tähtäyspisteeseen. Gimbaali (gx/gy) = tavoitteen ja torson ero rajattuna.
+function aimTurret(p,dy,dp,dt,center){
+  const G=AIM.gimbal,L=G+AIM.lead;
+  if(center){p.aimY-=clamp(p.aimY,-3*dt,3*dt);p.aimP-=clamp(p.aimP,-dt,dt)}
+  p.aimY=angDiff(0,p.aimY+dy); p.aimP=clamp(p.aimP+dp,-AIM.pitchMax-G,AIM.pitchMax+G);
+  let e=angDiff(p.twist,p.aimY); if(Math.abs(e)>L){e=Math.sign(e)*L;p.aimY=angDiff(0,p.twist+e)}
+  let r=Math.abs(e)>G?AIM.slewYaw:AIM.recenter; p.twist=angDiff(0,p.twist+clamp(e,-r*dt,r*dt));
+  e=p.aimP-p.pitch; r=Math.abs(e)>G?AIM.slewPitch:AIM.recenter;
+  p.pitch=clamp(p.pitch+clamp(e,-r*dt,r*dt),-AIM.pitchMax,AIM.pitchMax);
+  p.gx=clamp(angDiff(p.twist,p.aimY),-G,G); p.gy=clamp(p.aimP-p.pitch,-G,G);
+}
+const _ae=new THREE.Euler(0,0,0,'YXZ');
+const aimDir=(p,v)=>v.set(0,0,-1).applyEuler(_ae.set(p.pitch+p.gy,p.yaw+p.twist+p.gx+PI,0));
+function setZoom(z){zoom=z;if(state==='play')popup(`ZOOM ${ZOOM.names[z]}`,HC.hud)}
+// Zoom-ikkuna: toinen kamera samasta paikasta gimbaalin suuntaan, piirretään saksittuna tähtäimen ympärille.
+// fov valitaan niin, että ikkunan kuva on mag-kertainen pääkuvaan verrattuna.
+const zcam=new THREE.PerspectiveCamera(10,1,.5,3600); zcam.rotation.order='YXZ';
+const ZR={x:0,y:0,w:0,h:0,cx:0,cy:0,key:''};
+function renderZoom(){
+  const p=player,s=project(aimPt)||{x:W/2,y:H/2},w=ZOOM.w*H,h=ZOOM.h*H,mag=ZOOM.mag[zoom];
+  Object.assign(ZR,{cx:s.x,cy:s.y,w,h,x:s.x-w/2,y:s.y-h/2});
+  const key=`${mag}|${W}|${H}`;
+  if(ZR.key!==key){ZR.key=key;zcam.fov=2*Math.atan(Math.tan(camera.fov*PI/360)*ZOOM.h/mag)*180/PI;zcam.aspect=w/h;zcam.updateProjectionMatrix()}
+  zcam.position.copy(camera.position); zcam.rotation.set(p.pitch+p.gy,p.yaw+p.twist+p.gx+PI,camera.rotation.z);
+  const sc=pMat.uniforms.scale.value, by=H-ZR.y-h;
+  pMat.uniforms.scale.value=h*renderer.getPixelRatio()/(2*Math.tan(zcam.fov*PI/360));
+  renderer.setScissorTest(true); renderer.setScissor(ZR.x,by,w,h); renderer.setViewport(ZR.x,by,w,h);
+  renderer.shadowMap.autoUpdate=false; renderer.render(scene,zcam); renderer.shadowMap.autoUpdate=true;   // varjokartta on jo laskettu pääkuvalle
+  renderer.setScissorTest(false); renderer.setViewport(0,0,W,H); pMat.uniforms.scale.value=sc;
+}
 const TH={paint:[],lock:false,msl:[],seen:-1,notch:false,sky:false,detect:false};   // paint = tutkat, joiden keila osuu pelaajaan   // seen = paras vihollisen havaintotaso pelaajasta (-1 = ei tietoa)   // uhkat pelaajaa kohtaan (tutka-, lukitus- ja ohjusvaroitin)
 function playerUpdate(dt){
   const p=player; if(!p.alive)return;
@@ -1120,24 +1157,24 @@ function playerUpdate(dt){
   if(keys.KeyS)p.throttle=Math.max(-.4,p.throttle-dt*.9);
   if(keys.KeyX)p.throttle=0;
   p.turnCmd=((keys.KeyA?1:0)-(keys.KeyD?1:0))*p.T.turn*p.legMul**.5*(dead?0:1);
-  if(locked){p.twist-=mouse.dx*.0022;p.pitch-=mouse.dy*.0022}
+  const zm=ZOOM.mag[zoom]; let dy=0,dp=0;   // zoomattuna hiiri on tarkempi
+  if(locked){dy=-mouse.dx*AIM.sens/zm;dp=-mouse.dy*AIM.sens/zm}
   else{ // ilman hiirilukkoa: hiiren etäisyys keskeltä kääntää
     const ox=(mouse.x-W/2)/(W/2),oy=(mouse.y-H*.42)/(H/2),dz=.12;
-    if(Math.abs(ox)>dz)p.twist-=Math.sign(ox)*(Math.abs(ox)-dz)*2.4*dt;
-    if(Math.abs(oy)>dz&&mouse.y<H-dashH)p.pitch-=Math.sign(oy)*(Math.abs(oy)-dz)*1.2*dt;
+    if(Math.abs(ox)>dz)dy=-Math.sign(ox)*(Math.abs(ox)-dz)*2.4*dt/zm;
+    if(Math.abs(oy)>dz&&mouse.y<H-dashH)dp=-Math.sign(oy)*(Math.abs(oy)-dz)*1.2*dt/zm;
   }
   mouse.dx=mouse.dy=0;
-  if(keys.KeyC)p.twist=approach(p.twist,0,3*dt);
-  if(p.sway){p.twist+=Math.sin(gameT*1.7)*.005;p.pitch+=Math.sin(gameT*2.3)*.004}   // gyrovaurio heiluttaa tähtäintä
-  p.twist=clamp(p.twist,-1.75,1.75); p.pitch=clamp(p.pitch,-.38,.45);
-  // Tähtäyspiste kameran keskeltä; aseet kohdistuvat siihen
-  camera.getWorldDirection(_d); const h=castRay(camera.position,_d,1200,p);
+  if(p.sway){dy+=Math.sin(gameT*1.7)*.005;dp+=Math.sin(gameT*2.3)*.004}   // gyrovaurio heiluttaa tähtäintä
+  aimTurret(p,dy,dp,dt,keys.KeyC);
+  // Tähtäyspiste gimbaalin suunnasta; aseet kohdistuvat siihen
+  aimDir(p,_d); const h=castRay(camera.position,_d,1200,p); aimDist=h.mech||h.dist<1200?h.dist:0;
   aimPt.copy(camera.position).addScaledVector(_d,h.dist); hoverMech=h.mech&&h.mech.team!==p.team?h.mech:null;
   if(p.target&&!p.target.alive)p.target=null;
   // Optinen tunnistus: pidä vihollinen tähtäimessä (passiivinen kamera, ei lähetä mitään)
-  const oc=!dead&&hoverMech&&hoverMech.alive&&!hoverMech.isDecoy&&!p.ided.has(hoverMech)&&h.dist<OPT.range?hoverMech:null;
+  const oc=!dead&&hoverMech&&hoverMech.alive&&!hoverMech.isDecoy&&!p.ided.has(hoverMech)&&h.dist<OPT.range*ZOOM.idRange[zoom]?hoverMech:null;
   if(oc!==optOf){optOf=oc;optT=0}
-  if(oc){optNeed=OPT.t*Math.max(1,h.dist/OPT.ref)/fogVis(h.dist);
+  if(oc){optNeed=OPT.t*Math.max(1,h.dist/(OPT.ref*ZOOM.idRange[zoom]))/fogVis(h.dist);
     if((optT+=dt)>=optNeed){p.ided.add(oc);optOf=null;optT=0;popup(`IDENTIFIED: ${oc.name.toUpperCase()}`,HC.hud);sfx('beep')}}
   // Ohjukset ohjautuvat vain, jos kohde on tähtäimen lähellä (25°)
   let tgt=null; if(p.target){tCenter(p.target,_a);_v.subVectors(_a,camera.position).normalize();if(_v.dot(_d)>.9)tgt=p.target}
@@ -1275,7 +1312,7 @@ function clearWorld(){
 function newGame(key){
   if(key)misKey=key; mission=MISSIONS[misKey];
   stopSpeech(); lastETalk=-99; clearWorld(); Object.assign(stats,{kills:0,shots:0,hits:0}); idSet.clear();
-  wave=-1;waveT=5;waveCleared=false;endT=0;hintLock=false;curOrder='free';wingSilent=false;gameT=0;intelT=0;msgs.length=0;popups.length=0;
+  wave=-1;waveT=5;waveCleared=false;endT=0;hintLock=false;curOrder='free';wingSilent=false;zoom=0;gameT=0;intelT=0;msgs.length=0;popups.length=0;
   objs=mission.obj.map(o=>({...o,done:false,failed:false,n:0})); alert=mission.alert; sus=alert>=2?1:0; outcome=''; exfilT=0; leftZone=false;
   const [px,pz]=mission.start;
   player=makeMech('vartija','blue',px,pz,0,'You','#7dffd8'); player.dmgMul=1; player.acc=1; player.torso.visible=false;
@@ -1433,12 +1470,78 @@ const _p=new THREE.Vector3();
 function project(v){_p.copy(v).project(camera);return _p.z<1&&_p.z>-1?{x:(_p.x*.5+.5)*W,y:(-_p.y*.5+.5)*H}:null}
 function diamond(c,x,y,r){c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath()}
 function brackets(c,x,y,sz){const k=sz*.35;for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){c.beginPath();c.moveTo(x+sx*sz,y+sy*sz-sy*k);c.lineTo(x+sx*sz,y+sy*sz);c.lineTo(x+sx*sz-sx*k,y+sy*sz);c.stroke()}}
+// Tähtäin: gimbaalin rajat torson suunnan ympärillä, zoom-ikkunan |‾ ‾| |_ _| -kulmat, ristikko, etäisyys,
+// vasemmalla nopeus ja kaasu, oikealla korotus, nopeuden yläpuolella torson kierto jalkoihin nähden. Palauttaa osumapalautteen y-kohdan.
+const SIGHT={side:.34,tape:80,corner:.3,zx:.22,zy:.3};
+const deg=a=>Math.round(a*180/PI);
+// HUD-teksti tummalla ääriviivalla: luettava myös lunta ja puita vasten (strokeText on halpa, varjo ei)
+function hudText(c,t,x,y){c.lineWidth=2.5;c.strokeStyle='rgba(8,12,14,.5)';c.strokeText(t,x,y);c.fillText(t,x,y)}
+function drawSight(c,p){
+  const f=H/2/Math.tan(camera.fov*PI/360), gp=f*Math.tan(AIM.gimbal), dead=p.mode==='off'||p.restartT>0;
+  _a.set(0,0,-1).applyEuler(_ae.set(p.pitch,p.yaw+p.twist+PI,0)).multiplyScalar(100).add(camera.position);
+  const b=project(_a)||{x:W/2,y:H/2}, r=project(aimPt)||b, rc=hoverMech?HC.bad:HC.hud;
+  // gimbaalin raja: kulmamerkit
+  const k=gp*SIGHT.corner; c.strokeStyle=HC.dim;c.lineWidth=1.5;c.beginPath();
+  for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=b.x+sx*gp,y=b.y+sy*gp;c.moveTo(x-sx*k,y);c.lineTo(x,y);c.lineTo(x,y-sy*k)}c.stroke();
+  let top=b.y-gp;
+  c.font=FONT(11);
+  if(zoom&&ZR.w){const {x,y,w,h}=ZR,kx=w*SIGHT.zx,ky=h*SIGHT.zy;
+    c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=1;c.strokeRect(x,y,w,h);
+    c.strokeStyle=HC.hud;c.lineWidth=2;c.beginPath();
+    for(const [sx,sy] of [[0,0],[1,0],[1,1],[0,1]]){const px=x+sx*w,py=y+sy*h;c.moveTo(px,py+(sy?-ky:ky));c.lineTo(px,py);c.lineTo(px+(sx?-kx:kx),py)}c.stroke();
+    // hieno ristikko ja 1°:n jaot (pikseleinä zoomatussa kuvassa)
+    const g=12,mil=f*Math.tan(PI/180)*ZOOM.mag[zoom];c.strokeStyle=rc;c.lineWidth=1;c.beginPath();
+    c.moveTo(x+6,r.y);c.lineTo(r.x-g,r.y);c.moveTo(r.x+g,r.y);c.lineTo(x+w-6,r.y);c.moveTo(r.x,y+6);c.lineTo(r.x,r.y-g);c.moveTo(r.x,r.y+g);c.lineTo(r.x,y+h-6);
+    for(let i=1;i*mil<w/2-8;i++)for(const sd of [-1,1]){const tx=r.x+sd*i*mil;c.moveTo(tx,r.y-(i%5?3:6));c.lineTo(tx,r.y+(i%5?3:6))}
+    for(let i=1;i*mil<h/2-8;i++)for(const sd of [-1,1]){const ty=r.y+sd*i*mil;c.moveTo(r.x-(i%5?3:6),ty);c.lineTo(r.x+(i%5?3:6),ty)}c.stroke();
+    c.fillStyle=HC.hud;c.textAlign='left';hudText(c,`ZOOM ${ZOOM.names[zoom]}`,x+8,y+16);
+    c.textAlign='right';hudText(c,`RNG ${aimDist?Math.round(aimDist)+' m':'---'}`,x+w-8,y+h-8);
+    top=Math.min(top,y);
+  }else{c.strokeStyle=rc;c.lineWidth=2;c.beginPath();for(const [a,e] of [[0,-1],[0,1],[-1,0],[1,0]]){c.moveTo(r.x+a*20,r.y+e*20);c.lineTo(r.x+a*30,r.y+e*30)}c.stroke();
+    if(aimDist){c.fillStyle=HC.hud;c.textAlign='center';hudText(c,`${Math.round(aimDist)} m`,r.x,r.y+44)}}
+  c.strokeStyle=rc;c.lineWidth=2;c.beginPath();c.arc(r.x,r.y,zoom?8:14,0,TAU);c.stroke();c.fillStyle=rc;c.fillRect(r.x-1.5,r.y-1.5,3,3);
+  if(optOf&&optT>.15){c.strokeStyle=HC.hud;c.lineWidth=3;c.beginPath();c.arc(r.x,r.y,22,-PI/2,-PI/2+TAU*optT/optNeed);c.stroke();
+    c.textAlign='center';c.fillStyle=HC.hud;hudText(c,'OPTICAL ID',r.x,r.y-30)}
+  // Nopeus ja kaasu (pystyasteikko: täyttö = nopeus, kolmio = kaasun asetus)
+  const T=SIGHT.tape, lx=b.x-H*SIGHT.side, rx=b.x+H*SIGHT.side, ty=b.y-T/2, vmax=p.T.speed*p.legMul;
+  const v01=y=>ty+T*(1-y);
+  c.strokeStyle=HC.dim;c.lineWidth=1;c.strokeRect(lx,ty,6,T);
+  c.fillStyle=HC.hud;const sf=clamp(Math.abs(p.speed)/Math.max(1,vmax),0,1);c.fillRect(lx+1,v01(sf),4,T*sf);
+  const th=v01(clamp(Math.abs(p.throttle),0,1));c.beginPath();c.moveTo(lx+8,th);c.lineTo(lx+14,th-4);c.lineTo(lx+14,th+4);c.fill();
+  c.textAlign='right';c.font=FONT(20);hudText(c,String(Math.round(Math.abs(p.speed)*3.6)).padStart(3,'0'),lx-6,b.y+2);
+  c.font=FONT(11);c.fillStyle=HC.hud;hudText(c,p.throttle<0?'km/h REV':'km/h',lx-6,b.y+16);
+  // Korotus: ±30° asteikko, torson rajat ±20° merkitty, kolmio = tähtäyksen kokonaiskorotus
+  const P=AIM.pitchMax+AIM.gimbal, e01=a=>b.y-a/P*T/2;
+  c.strokeStyle=HC.dim;c.lineWidth=1;c.beginPath();c.moveTo(rx,ty);c.lineTo(rx,ty+T);
+  for(let a=-30;a<=30;a+=10){const y=e01(a*PI/180);c.moveTo(rx,y);c.lineTo(rx+(a?5:9),y)}c.stroke();
+  c.strokeStyle=HC.warn;c.beginPath();for(const sd of [-1,1]){const y=e01(sd*AIM.pitchMax);c.moveTo(rx-3,y);c.lineTo(rx+3,y)}c.stroke();
+  const el=p.pitch+p.gy,ey=e01(el);c.fillStyle=HC.hud;c.beginPath();c.moveTo(rx-2,ey);c.lineTo(rx-9,ey-4);c.lineTo(rx-9,ey+4);c.fill();
+  c.textAlign='left';c.font=FONT(20);hudText(c,`${el>=0?'+':'−'}${String(Math.abs(deg(el))).padStart(2,'0')}°`,rx+14,b.y+2);
+  c.font=FONT(11);c.fillStyle=HC.hud;hudText(c,'ELEV',rx+14,b.y+16);
+  // Torson kierto: ylös = torso, viiva = jalkojen suunta
+  const tx=lx-14,tyy=ty-22,tw=deg(p.twist),la=-PI/2+p.twist;
+  c.strokeStyle=HC.dim;c.lineWidth=1.5;c.beginPath();c.arc(tx,tyy,14,0,TAU);c.stroke();
+  c.strokeStyle=HC.hud;c.lineWidth=3;c.beginPath();c.moveTo(tx,tyy);c.lineTo(tx,tyy-11);c.stroke();
+  c.strokeStyle=dead?HC.dim:HC.warn;c.lineWidth=2;c.beginPath();c.moveTo(tx-Math.cos(la)*10,tyy-Math.sin(la)*10);c.lineTo(tx+Math.cos(la)*16,tyy+Math.sin(la)*16);c.stroke();
+  c.fillStyle=HC.hud;c.textAlign='right';hudText(c,`TORSO ${tw>0?'L':tw<0?'R':''}${String(Math.abs(tw)).padStart(3,'0')}°`,tx-20,tyy+4);
+  return top-12;
+}
+// Valitun kohteen sulut zoom-ikkunaan zoom-kameran projektiolla
+function zoomTarget(c,p,pic){
+  const t=p.target,r=t&&pic.get(t); if(!r||r.lvl<2||!t.alive)return;
+  const own=p.know.get(t); tCenter(t,_a); if(!(own&&own.vis>=1))_a.set(r.x,_a.y,r.z);
+  _p.copy(_a).project(zcam); if(_p.z>1||Math.abs(_p.x)>1||Math.abs(_p.y)>1)return;
+  const x=ZR.x+(_p.x*.5+.5)*ZR.w,y=ZR.y+(-_p.y*.5+.5)*ZR.h,sz=clamp(2600*ZOOM.mag[zoom]/_a.distanceTo(camera.position)*t.T.s,10,ZR.h*.45);
+  const lk=isLocked(p)&&p.lock.t===t; c.strokeStyle=lk?HC.bad:HC.warn;c.lineWidth=2;brackets(c,x,y,sz);
+}
 function drawHUD(dt){
   const c=hx; c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,W,H);
   if(state==='menu')return;
   const p=player,fy=p.yaw+p.twist,cx=W/2,cy=H/2,pic=picture(p),dead=p.mode==='off'||p.restartT>0,blink=Math.floor(gameT*4)%2;
   if(p.hitFlash>0||hurtT>0){c.globalAlpha=Math.min(1,Math.max(p.hitFlash*2,hurtT*.25));c.fillStyle=vignette;c.fillRect(0,0,W,H);c.globalAlpha=1}
-  // Merkit maailmassa: vain se, mitä oma tilannekuva tietää
+  // Merkit maailmassa: vain se, mitä oma tilannekuva tietää. Zoom-ikkunan alue rajataan pois (siinä on eri mittakaava).
+  const zOn=zoom&&ZR.w&&p.alive;
+  if(zOn){c.save();c.beginPath();c.rect(0,0,W,H);c.rect(ZR.x,ZR.y,ZR.w,ZR.h);c.clip('evenodd')}
   c.textAlign='center';c.font=FONT(12);
   for(const [t,r] of pic){if(!t.alive||r.fake)continue;
     const isT=t===p.target;
@@ -1453,21 +1556,16 @@ function drawHUD(dt){
       c.fillStyle=c.strokeStyle;c.fillText(isT?(r.lvl===1?'Contact ?':'Lost ?'):'?',s.x,s.y-14)}}
   for(const m of mechs){if(m.team!=='blue'||m===p||!m.alive)continue;center(m,_a);const s=project(_a);if(!s)continue;const sz=clamp(2600/_a.distanceTo(camera.position),10,90);
     c.fillStyle=m.col;c.beginPath();c.moveTo(s.x,s.y-sz-4);c.lineTo(s.x-5,s.y-sz-12);c.lineTo(s.x+5,s.y-sz-12);c.fill()}
+  if(zOn){c.restore();zoomTarget(c,p,pic)}
   if(wire)drawDebug(c);
   // Poistumisalue: merkki aina, kun pelaaja on lähtenyt alueelta
   if(leftZone){_a.copy(zoneMesh.position);_a.y+=40;const s=project(_a);if(s){const d=Math.hypot(player.pos.x-_a.x,player.pos.z-_a.z),ok=primaryDone();
     c.strokeStyle=c.fillStyle=ok?HC.hud:HC.dim;c.lineWidth=2;diamond(c,s.x,s.y,8);c.stroke();c.fillText(`${ok?'EXTRACTION':'withdraw'} ${Math.round(d)} m`,s.x,s.y-14)}}
   // Tähtäin ja suuntavaroittimet
-  const rc=hoverMech?HC.bad:HC.hud; c.strokeStyle=rc;c.lineWidth=2;c.beginPath();c.arc(cx,cy,14,0,TAU);c.stroke();
-  c.beginPath();for(const [a,b] of [[0,-1],[0,1],[-1,0],[1,0]]){c.moveTo(cx+a*20,cy+b*20);c.lineTo(cx+a*30,cy+b*30)}c.stroke();
-  c.fillStyle=rc;c.fillRect(cx-1.5,cy-1.5,3,3);
-  if(optOf&&optT>.15){c.strokeStyle=HC.hud;c.lineWidth=3;c.beginPath();c.arc(cx,cy,22,-PI/2,-PI/2+TAU*optT/optNeed);c.stroke();
-    c.font=FONT(11);c.textAlign='center';c.fillStyle=HC.hud;c.fillText('OPTICAL ID',cx,cy-30)}
+  const popY=drawSight(c,p);
   if(hurtT>0){c.strokeStyle=`rgba(255,70,40,${hurtT})`;c.lineWidth=6;const a=-hurtDir-PI/2;c.beginPath();c.arc(cx,cy,110,a-.35,a+.35);c.stroke()}
-  c.strokeStyle=HC.dim;c.lineWidth=2;c.beginPath();c.arc(cx,cy+70,18,PI*1.15,PI*1.85);c.stroke();
-  c.strokeStyle=HC.hud;c.beginPath();c.moveTo(cx,cy+70);const la=-PI/2+p.twist;c.lineTo(cx+Math.cos(la)*22,cy+70+Math.sin(la)*22);c.stroke();
   // Osumapalaute
-  c.font=FONT(14);popups.forEach((q,i)=>{q.t-=dt;c.globalAlpha=clamp(q.t*2,0,1);c.fillStyle=q.col;c.fillText(q.txt,cx,cy+48+i*18)});c.globalAlpha=1;
+  c.font=FONT(14);c.textAlign='center';popups.forEach((q,i)=>{q.t-=dt;c.globalAlpha=clamp(q.t*2,0,1);c.fillStyle=q.col;c.fillText(q.txt,cx,popY-i*18)});c.globalAlpha=1;
   while(popups.length&&popups[0].t<=0)popups.shift();
   c.drawImage(frame,0,0,W,H); // ohjaamon kehys välimuistista, paneelien sisältö sen päälle
   // Kompassi
@@ -1630,6 +1728,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Space')e.preventDefault();
   const p=player;
   if(e.code==='KeyR')pickTarget();
+  if(e.code==='KeyV')setZoom((zoom+1)%ZOOM.mag.length);
   if(e.code==='KeyY'){p.scanW=(p.scanW+1)%RSCAN.widths.length;if(p.scanW===0)p.scanOff=0;popup(`RADAR SECTOR ${RSCAN.names[p.scanW]}`,HC.hud)}
   if(e.code==='KeyH'||e.code==='KeyJ')aimBeam(e.code==='KeyH'?1:-1);
   if(e.code==='KeyN'){ttsOn=!ttsOn;if(!ttsOn)stopSpeech();popup(ttsOn?'RADIO VOICES ON':'RADIO VOICES OFF',HC.hud)}
@@ -1678,11 +1777,12 @@ function frameLoop(now){
   if(player)updateCamera(state==='play'?dt:0);
   else{const a=now/9000;camera.position.set(Math.sin(a)*160,hAt(Math.sin(a)*160,Math.cos(a)*160)+40,Math.cos(a)*160);camera.lookAt(0,20,0);sky.position.copy(camera.position);sunDisc.position.copy(camera.position).addScaledVector(sunDir,2800);sunDisc.lookAt(camera.position)}
   renderer.render(scene,camera);
+  if(zoom&&state!=='menu'&&player&&player.alive)renderZoom();
   drawHUD(dt);
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
 resize(); requestAnimationFrame(frameLoop);
-window.__rp={mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+window.__rp={get ms(){return msVal},setZoom,get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>
