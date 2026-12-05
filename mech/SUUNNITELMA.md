@@ -593,3 +593,10 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
   - **Varusteet** (`UPG`) koskevat koko osastoa: panssari, jäähdytys, harhautteet ja ampumatarvikkeet.
 - **Kampanjaruutu:** tehtävälista (tehdyt voi pelata uudelleen), tehtävän tarina ja tavoitteet, osaston kokoonpano ja varustekauppa. Loppuruudussa näkyy tilitys.
 - **Yksittäistehtävät** toimivat kuten ennen.
+
+## WebRTC-selvitys moninpeliä varten (ei toteutettu)
+
+- Testisivu: `webrtc-test/index.html`. Se tarkistaa RTCPeerConnection-rajapinnan, yhteyden luonnin, paikallisen datakanavan (ping–pong) ja julkisen osoitteen haun STUNilla.
+- **claude.ai-artifact:** ei toimi. Katselimen hiekkalaatikossa `RTCPeerConnection` on `undefined`, ja julkaisuohje kieltää WebRTC:n erikseen (samoin WebSocketin ja fetchin muihin osoitteisiin). Artifact-versioon moninpeliä ei siis voi tehdä.
+- **Tavallinen Chromium** (sama moottori kuin Windows-version WebView2): rajapinta ja datakanava toimivat, ping–pong 1,4 ms. STUN epäonnistui vain pilvitestikoneen verkon takia (vain HTTPS ulos). Kotiverkossa STUN pitää testata erikseen.
+- **Johtopäätös:** moninpeli tehdään Windows-versioon (Neutralino/WebView2) tai tavalliselle verkkosivulle, ei artifactiin.

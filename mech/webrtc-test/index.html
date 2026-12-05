@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebRTC check</title>
+<style>
+/* VOICE: kuiva diagnostiikka, ohjaamon testipaneeli
+   IDEA: mechin huoltopaneelin itsetesti: rivi per testi, merkkivalo vasemmalla
+   PICTURE: testirivit ovat itse kuva
+   COLOUR and TYPE: teräksenharmaa, varoitusoranssi, turkoosi OK; Chakra Petch
+   LAYOUT: yksi kapea sarake, otsikko, testit, yhteenveto */
+:root{color-scheme:dark;--bg:#15181c;--card:#1b1f24;--line:#3a424c;--ink:#e9e4da;--dim:#9a9286;--ok:#7dffd8;--bad:#ff7a5c;--warn:#f0b429}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Chakra Petch",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:clamp(24px,5vw,56px) 16px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 8px}
+.sub{color:var(--dim);margin:0 0 24px}
+.panel{background:var(--card);border:2px solid var(--line);border-top:6px solid var(--warn);padding:8px 18px}
+.t{display:grid;grid-template-columns:18px 1fr;gap:4px 14px;padding:14px 0;border-bottom:1px solid #2a3036;align-items:start}
+.t:last-child{border-bottom:0}
+.led{width:14px;height:14px;border-radius:50%;margin-top:5px;background:#3a424c}
+.t[data-s=ok] .led{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.t[data-s=fail] .led{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+.t[data-s=run] .led{background:var(--warn);animation:b .8s infinite alternate}
+@keyframes b{to{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.t[data-s=run] .led{animation:none}}
+.t b{font-weight:700}.t p{grid-column:2;margin:0;color:var(--dim);font-size:14px;overflow-wrap:anywhere}
+#sum{margin:20px 0;font-size:18px}
+button{font:700 17px "Chakra Petch",system-ui;background:var(--warn);color:#1b1f24;border:0;padding:12px 26px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ok);outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+<h1>WebRTC self-test</h1>
+<p class="sub">Checks whether this browser frame can open peer-to-peer connections for a future 1v1 mode.</p>
+<div class="panel" id="list"></div>
+<p id="sum" aria-live="polite"></p>
+<button id="again">Run again</button>
+</main>
+<script>
+{
+const TESTS=[
+  ['api','RTCPeerConnection API present'],
+  ['create','Peer connection can be created'],
+  ['loop','Local data channel loopback (two peers in this page)'],
+  ['stun','Public address via STUN (needed between two homes)']];
+const R={};
+const $=id=>document.getElementById(id);
+function render(){$('list').innerHTML=TESTS.map(([k,t])=>{const r=R[k]||{s:'wait',d:'waiting'};
+  return `<div class="t" data-s="${r.s}" id="t-${k}"><span class="led"></span><b>${t}</b><p>${r.d.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c])}</p></div>`}).join('')}
+const set=(k,s,d)=>{R[k]={s,d};render()};
+const timeout=(p,ms,what)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error(what+' timed out after '+ms/1000+' s')),ms))]);
+async function loopback(){
+  const a=new RTCPeerConnection(),b=new RTCPeerConnection();
+  a.onicecandidate=e=>e.candidate&&b.addIceCandidate(e.candidate).catch(()=>{});
+  b.onicecandidate=e=>e.candidate&&a.addIceCandidate(e.candidate).catch(()=>{});
+  const ch=a.createDataChannel('t');
+  const got=new Promise(res=>{b.ondatachannel=e=>{e.channel.onmessage=m=>e.channel.send('pong:'+m.data)}; ch.onmessage=m=>res(m.data)});
+  const open=new Promise(res=>ch.onopen=res);
+  await a.setLocalDescription(await a.createOffer()); await b.setRemoteDescription(a.localDescription);
+  await b.setLocalDescription(await b.createAnswer()); await a.setRemoteDescription(b.localDescription);
+  await timeout(open,8000,'Channel open');
+  const t0=performance.now(); ch.send('ping'); const msg=await timeout(got,4000,'Reply');
+  const rtt=performance.now()-t0; a.close(); b.close(); return `Reply "${msg}" in ${rtt.toFixed(1)} ms`;
+}
+async function stun(){
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),types=new Set();
+  pc.createDataChannel('s');
+  const done=new Promise(res=>{pc.onicecandidate=e=>{if(!e.candidate)return res();const m=/ typ (\w+)/.exec(e.candidate.candidate);if(m)types.add(m[1]);if(types.has('srflx'))res()}});
+  await pc.setLocalDescription(await pc.createOffer());
+  await timeout(done,8000,'Candidate gathering').catch(()=>{});
+  pc.close();
+  if(!types.has('srflx'))throw new Error(`No public candidate. Candidate types seen: ${[...types].join(', ')||'none'}`);
+  return `Candidate types: ${[...types].join(', ')}`;
+}
+async function run(){
+  for(const k in R)delete R[k]; render(); $('sum').textContent='';
+  const step=async(k,f)=>{set(k,'run','running');try{set(k,'ok',await f());return true}catch(e){set(k,'fail',String(e&&e.message||e));return false}};
+  const api=await step('api',async()=>{if(typeof RTCPeerConnection!=='function')throw new Error('RTCPeerConnection is '+typeof window.RTCPeerConnection);return 'Available'});
+  const cr=api&&await step('create',async()=>{new RTCPeerConnection().close();return 'Created and closed'});
+  const lp=cr&&await step('loop',loopback);
+  const st=cr&&await step('stun',stun);
+  for(const [k] of TESTS)if(!R[k])set(k,'fail','Skipped: an earlier step failed');
+  $('sum').textContent=lp&&st?'Peer-to-peer works here, including between networks.':lp?'Works inside this device, but no public address: two homes would need a relay.':'Peer-to-peer is not available in this frame.';
+  window.__webrtc={api,create:!!cr,loop:!!lp,stun:!!st,R};
+}
+$('again').onclick=run; run();
+}
+</script>
+</body>
+</html>
