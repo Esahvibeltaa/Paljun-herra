@@ -490,3 +490,13 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
   Tutkaa vaimentaa vain 15 %. Lämpökameralle pilvi on läpinäkymätön pallo kerroksessa 1, jota pääkamera ei piirrä.
 - Mittaus (ohjelmistorenderöinti, kohinainen): normaali 3,2 ms, zoom 3,2–5,5 ms, lämpökamera 6,4 ms, sade 4,9 ms.
 - Seuraavaksi: ohjaamon 3D-mallin hiominen.
+
+## Ohjaamon mittaristo (v0.5.2)
+
+- Mallina hävittäjän ohjaamo: syvennetyt monitoiminäytöt (SYS, WPN) kehyksineen, joissa painikkeet sivuilla ja alhaalla, kirkkausnuppi ja keinukytkin.
+- Tutka (RDR) ja EWR omilla levyillään: viistetty metallirengas, kolme ristipääruuvia ja INT-säätönuppi kulmassa. Ruuvien ja nuppien kulmat arvotaan kiinteällä hashilla, joten ne eivät välky.
+- Merkkivalorivit näyttöjen yläpuolella palavat pelin tilan mukaan: MSL (vilkkuu), LOCK, RDR, LINK | HEAT (vilkkuu), ECM, THRM, SMK.
+- Leveällä näytöllä reunoilla on vipukytkinpaneelit (RADAR, ECM, THERMAL, VOICE). Vipu näyttää todellisen tilan, ja valittu asento on kirkkaana.
+- Kojelaudalla on harjatun metallin kuvio ja alustalevyjen saumat ruuveineen, ja ikkunapilareissa varjoreuna.
+- Staattiset osat piirretään välimuistikankaalle vain koon muuttuessa. Tekstit, merkkivalot, vivut ja lasin heijastus piirretään joka kehys (GRAFIIKKAOHJE 4). Kehysaika ennallaan (~3 ms ohjelmistorenderöinnissä).
+- Kapealla näytöllä (1024 px) asekentissä on lyhyet nimet ja signaalipalkeissa alkukirjaimet. Kojelauta on 26 % näytön korkeudesta.

@@ -98,10 +98,10 @@ const OUTLINE=.24;               // ääriviivan paksuus (yksikköä)
 const HIP={human:{a:.15,y:10.2},bird:{a:.7,y:8.0}}; // jalkojen perusasento ja lantion korkeus
 // Aseet: pen = läpäisy (mm), penFar = läpäisy kantaman päässä, dmg = rakennevaurio läpäisystä, wear = panssarin kuluma (mm)
 const WPN={
-  laser:{name:'Medium Laser',kind:'beam',type:'energy',pen:30,dmg:9,wear:18,heat:7,cool:.9,dur:.5,range:450},
-  ac:{name:'Autocannon 30',kind:'shell',type:'kinetic',pen:75,penFar:45,dmg:4,wear:5,heat:1.2,cool:1.1,burst:3,gap:.09,speed:850,range:650,ammo:90},
-  mslR:{name:'Radar Missile',kind:'missile',guide:'radar',type:'heat',pen:120,dmg:10,wear:10,heat:4,cool:3.2,count:2,speed:130,range:800,ammo:12},
-  mslI:{name:'IR Missile',kind:'missile',guide:'ir',type:'heat',pen:100,dmg:9,wear:10,heat:4,cool:3.2,count:2,speed:120,range:600,ammo:12}
+  laser:{name:'Medium Laser',short:'M.Laser',kind:'beam',type:'energy',pen:30,dmg:9,wear:18,heat:7,cool:.9,dur:.5,range:450},
+  ac:{name:'Autocannon 30',short:'AC 30',kind:'shell',type:'kinetic',pen:75,penFar:45,dmg:4,wear:5,heat:1.2,cool:1.1,burst:3,gap:.09,speed:850,range:650,ammo:90},
+  mslR:{name:'Radar Missile',short:'R-Msl',kind:'missile',guide:'radar',type:'heat',pen:120,dmg:10,wear:10,heat:4,cool:3.2,count:2,speed:130,range:800,ammo:12},
+  mslI:{name:'IR Missile',short:'IR-Msl',kind:'missile',guide:'ir',type:'heat',pen:100,dmg:9,wear:10,heat:4,cool:3.2,count:2,speed:120,range:600,ammo:12}
 };
 const RICO_COS=Math.cos(68*PI/180);   // tätä viistommat kineettiset osumat voivat kimmota
 const CRIT={base:.1,over:.3,reactorHp:3};   // kriittisen osuman todennäköisyys läpäisystä: base + over × ylijäämäläpäisy
@@ -1547,30 +1547,141 @@ let W=1,H=1,DPR=1,dashH=180,vignette=null; const LY={};
 const HC={hud:'#7dffd8',dim:'#3f8f7c',warn:'#ffcc33',bad:'#ff5a3d',ink:'#d9e8e2',ghost:'#9a8f80'};
 const FONT=s=>`600 ${s}px "Chakra Petch",system-ui,sans-serif`;
 function wrapLines(ctx,text,maxW){const out=[];let line='';for(const w of text.split(' ')){const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}if(line)out.push(line);return out}
-function panel(c,x,y,w,h){c.fillStyle='#0d1413';c.strokeStyle='#4a545e';c.lineWidth=2;c.beginPath();c.rect(x,y,w,h);c.fill();c.stroke();c.strokeStyle='#0008';c.lineWidth=1;c.strokeRect(x+3,y+3,w-6,h-6)}
+// ---------- Ohjaamon mittaristo ----------
+// Staattiset kehykset, ruuvit, painikkeet ja nupit piirretään kerran välimuistiin (buildFrame). Tekstit, merkkivalot ja lasin
+// heijastus piirretään joka kehys (drawCockpit), jotta tekstit pysyvät terävinä (GRAFIIKKAOHJE 4).
+// ann = merkkivalorivin korkeus, bez* = näytön kehyksen leveydet (sivu/ylä/ala), plate = pyöreän mittarin levyn reunus
+const CKP={swMin:96,dash:.26,ann:14,bezS:20,bezT:8,bezB:20,plate:12,gap:8,ring:6,osb:11,screw:3.2,knob:7,label:'#b9bdb5',seam:6};
+// Vipukytkimet kojelaudan reunoilla (jos tilaa): ylös = päällä; vipu piirretään joka kehys tilan mukaan
+const SWITCHES=[[['RADAR',()=>player.radarOn,'ACT','PASS'],['ECM',()=>player.ecmOn,'ON','OFF']],[['THERMAL',()=>thermal,'ON','OFF'],['VOICE',()=>ttsOn,'ON','OFF']]];
+// Merkkivalot: vasen ja oikea rivi näyttöjen yläpuolella; palavat, kun ehto on tosi
+const ANN=[[['MSL',()=>TH.msl.length>0,'bad',1],['LOCK',()=>TH.lock,'bad'],['RDR',()=>TH.paint.length>0,'warn'],['LINK',()=>player.alive&&!player.linkOk,'warn']],
+  [['HEAT',()=>player.heat>80,'bad',1],['ECM',()=>player.ecmOn,'hud'],['THRM',()=>thermal,'hud'],['SMK',()=>smokes.length>0,'hud']]];
+function rrect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+// kohokehys: pudotusvarjo, pystysuuntainen liukuväri, valoreuna ylhäällä/vasemmalla ja varjoreuna alhaalla/oikealla
+function raised(c,x,y,w,h,r,top,bot,sh=6){
+  c.save();c.shadowColor='rgba(0,0,0,.65)';c.shadowBlur=sh;c.shadowOffsetY=sh*.5;
+  const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,top);g.addColorStop(1,bot);c.fillStyle=g;rrect(c,x,y,w,h,r);c.fill();c.restore();
+  c.lineWidth=1;c.strokeStyle='rgba(255,255,255,.17)';c.beginPath();c.moveTo(x+r,y+.5);c.lineTo(x+w-r,y+.5);c.moveTo(x+.5,y+r);c.lineTo(x+.5,y+h-r);c.stroke();
+  c.strokeStyle='rgba(0,0,0,.6)';c.beginPath();c.moveTo(x+r,y+h-.5);c.lineTo(x+w-r,y+h-.5);c.moveTo(x+w-.5,y+r);c.lineTo(x+w-.5,y+h-r);c.stroke();
+}
+// syvennys (näytön aukko): tumma pohja, sisävarjo ylä- ja vasemmalla reunalla, ohut valoreuna alhaalla
+function recess(c,x,y,w,h,r,fill){
+  c.fillStyle=fill;rrect(c,x,y,w,h,r);c.fill();
+  c.save();rrect(c,x,y,w,h,r);c.clip();c.strokeStyle='rgba(0,0,0,.85)';c.lineWidth=4;c.beginPath();c.moveTo(x,y+h);c.lineTo(x,y);c.lineTo(x+w,y);c.stroke();c.restore();
+  c.strokeStyle='rgba(255,255,255,.1)';c.lineWidth=1;c.beginPath();c.moveTo(x+r,y+h+.5);c.lineTo(x+w-r,y+h+.5);c.stroke();
+}
+// pyöreä mittari: viistetty metallirengas (valo ylävasemmalta) ja tumma lasin alla oleva pohja
+function gaugeRing(c,x,y,r,ring,fill){
+  const g=c.createLinearGradient(x-r,y-r,x+r,y+r);g.addColorStop(0,'#6c737b');g.addColorStop(.5,'#2c3136');g.addColorStop(1,'#121417');
+  c.fillStyle=g;c.beginPath();c.arc(x,y,r+ring,0,TAU);c.fill();
+  c.strokeStyle='rgba(0,0,0,.7)';c.lineWidth=1.5;c.stroke();
+  c.fillStyle=fill;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
+  const s=c.createRadialGradient(x,y,r*.82,x,y,r);s.addColorStop(0,'rgba(0,0,0,0)');s.addColorStop(1,'rgba(0,0,0,.7)');c.fillStyle=s;c.fill();   // sisävarjo
+}
+// ristipääruuvi: kupera kanta ja ura kiinteällä satunnaiskulmalla (ei välky)
+function screw(c,x,y,r){
+  const g=c.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);g.addColorStop(0,'#a9afb5');g.addColorStop(1,'#3d4248');
+  c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.strokeStyle='rgba(0,0,0,.7)';c.lineWidth=1;c.stroke();
+  const a=hash(x,y)*PI;c.strokeStyle='#1c1f22';c.lineWidth=1.2;c.beginPath();
+  for(const b of [a,a+PI/2]){c.moveTo(x-Math.cos(b)*r*.7,y-Math.sin(b)*r*.7);c.lineTo(x+Math.cos(b)*r*.7,y+Math.sin(b)*r*.7)}c.stroke();
+}
+// painike (OSB): vaalea kumipinta, tumma reunus ja varjo
+function osb(c,x,y,s){raised(c,x-s/2,y-s/2,s,s,1.5,'#9aa0a6','#5f656b',3);c.strokeStyle='rgba(0,0,0,.75)';c.lineWidth=1;rrect(c,x-s/2,y-s/2,s,s,1.5);c.stroke()}
+// säätönuppi: rihlattu reuna ja valkoinen osoitin
+function knob(c,x,y,r){
+  c.fillStyle='#0c0d0f';c.beginPath();c.arc(x,y,r+2,0,TAU);c.fill();
+  const g=c.createRadialGradient(x-r*.4,y-r*.4,1,x,y,r);g.addColorStop(0,'#5a6068');g.addColorStop(1,'#16181b');c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
+  c.strokeStyle='rgba(0,0,0,.6)';c.lineWidth=1;c.beginPath();for(let i=0;i<14;i++){const a=i*TAU/14;c.moveTo(x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.8);c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}c.stroke();
+  const a=-PI/2+(hash(y,x)-.5)*1.6;c.strokeStyle='#e8e6df';c.lineWidth=1.5;c.beginPath();c.moveTo(x+Math.cos(a)*r*.2,y+Math.sin(a)*r*.2);c.lineTo(x+Math.cos(a)*r*.85,y+Math.sin(a)*r*.85);c.stroke();
+}
+// monitoiminäyttö: kehys, syvennetty ruutu, painikkeet sivuilla ja alhaalla, kirkkausnuppi ja keinukytkin. Palauttaa ruudun alueen.
+function mfd(c,x,y,w,h,label){
+  const B=CKP; raised(c,x,y,w,h,6,'#3b4148','#23272c');
+  const sx=x+B.bezS,sy=y+B.bezT,sw=w-2*B.bezS,sh=h-B.bezT-B.bezB; recess(c,sx-2,sy-2,sw+4,sh+4,3,'#0a1110');
+  for(const k of [0,1])for(let i=0;i<4;i++)osb(c,k?x+w-B.bezS/2:x+B.bezS/2,sy+sh*(i+.5)/4,B.osb);
+  for(const f of [.14,.3,.7,.86])osb(c,sx+sw*f,y+h-B.bezB/2,B.osb);   // keskellä näytön nimi
+  knob(c,x+B.bezS/2,y+h-B.bezB/2,B.knob-1.5);
+  raised(c,x+w-B.bezS+3,y+h-B.bezB+3,B.bezS-6,B.bezB-6,2,'#565c63','#2d3237',2);   // keinukytkin
+  LY.labels.push([label,sx+sw/2,y+h-2,9],['BRT',x+B.bezS/2,y+h-B.bezB-3,7]);
+  return {x:sx,y:sy,w:sw,h:sh};
+}
+// pyöreän mittarin levy: neljä kulmaa, joista yhdessä säätönuppi ja muissa ruuvit
+function gaugePlate(c,x,y,r,fill,label){
+  const B=CKP,hs=r+B.ring+B.plate; raised(c,x-hs,y-hs,hs*2,hs*2,7,'#3a4047','#202428');
+  const k=hs-B.plate*.55;
+  knob(c,x-k,y-k,B.knob-1);screw(c,x+k,y-k,B.screw);screw(c,x+k,y+k,B.screw);screw(c,x-k,y+k,B.screw);
+  gaugeRing(c,x,y,r,B.ring,fill);
+  LY.labels.push(['INT',x-k,y-k+B.knob+9,7],[label,x,y+hs-2.5,8]);
+  const g=hx.createLinearGradient(x-r,y-r,x+r*.2,y+r*.2);g.addColorStop(0,'rgba(255,255,255,.10)');g.addColorStop(.5,'rgba(255,255,255,.02)');g.addColorStop(1,'rgba(255,255,255,0)');
+  LY.glare.push({x,y,r,g});
+}
+let noisePat=null;   // harjatun metallin kuvio luodaan kerran
+function metalNoise(c){
+  if(!noisePat){const n=document.createElement('canvas');n.width=n.height=96;const q=ctx2d(n);
+    for(let i=0;i<900;i++){q.fillStyle=`rgba(${hash(i,1)>.5?255:0},${hash(i,1)>.5?255:0},${hash(i,1)>.5?255:0},${.05+hash(i,2)*.06})`;q.fillRect(hash(i,3)*96,hash(i,4)*96,1+hash(i,5)*7,1)}noisePat=n}
+  return c.createPattern(noisePat,'repeat');
+}
 function buildFrame(){ // ohjaamon kehys piirretään vain koon muuttuessa
-  const c=fx; c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,W,H);
-  dashH=clamp(H*.24,140,220); const top=H-dashH, pw=clamp(W*.07,40,110), tb=clamp(H*.045,18,34);
+  const c=fx; c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,W,H); LY.labels=[]; LY.glare=[]; LY.ann=[];
+  dashH=clamp(H*CKP.dash,150,240); const top=H-dashH, pw=clamp(W*.07,40,110), tb=clamp(H*.045,18,34), B=CKP;
   const metal=c.createLinearGradient(0,0,0,H); metal.addColorStop(0,'#2b3036'); metal.addColorStop(1,'#1a1d21');
   c.fillStyle=metal;
   for(const sd of [0,1]){const X=x=>sd?W-x:x;c.beginPath();c.moveTo(X(0),0);c.lineTo(X(pw),0);c.lineTo(X(pw*1.8),top);c.lineTo(X(0),top);c.fill();
     c.strokeStyle='#59626d';c.lineWidth=2;c.beginPath();c.moveTo(X(pw),0);c.lineTo(X(pw*1.8),top);c.stroke();
-    c.fillStyle='#6b737c';for(let i=1;i<6;i++){const t=i/6;c.beginPath();c.arc(X(pw*(.45+.8*t)),top*t,2.5,0,TAU);c.fill()}c.fillStyle=metal;}
+    c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=3;c.beginPath();c.moveTo(X(pw-3),0);c.lineTo(X(pw*1.8-3),top);c.stroke();   // pilarin varjoreuna
+    for(let i=1;i<6;i++){const t=i/6;screw(c,X(pw*(.45+.8*t)),top*t,2.5)}c.fillStyle=metal;}
   c.beginPath();c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W-pw*1.4,tb);c.lineTo(pw*1.4,tb);c.fill();
-  c.strokeStyle='#59626d';c.beginPath();c.moveTo(pw*1.4,tb);c.lineTo(W-pw*1.4,tb);c.stroke();
+  c.strokeStyle='#59626d';c.lineWidth=2;c.beginPath();c.moveTo(pw*1.4,tb);c.lineTo(W-pw*1.4,tb);c.stroke();
   c.beginPath();c.moveTo(0,H);c.lineTo(0,top+22);c.lineTo(pw*1.8,top);c.lineTo(W-pw*1.8,top);c.lineTo(W,top+22);c.lineTo(W,H);c.fill();
+  c.save();c.clip();c.fillStyle=metalNoise(c);c.fillRect(0,top,W,dashH);c.restore();   // harjattu pinta kojelaudalle
   c.save();c.beginPath();c.rect(pw*1.8,top,W-pw*3.6,6);c.clip();for(let x=pw*1.8-20;x<W;x+=18){c.fillStyle='#f0b429';c.beginPath();c.moveTo(x,top+6);c.lineTo(x+9,top);c.lineTo(x+18,top);c.lineTo(x+9,top+6);c.fill()}c.restore();
-  const r=Math.min(dashH*.38,W*.1), rw=r*.82, PW=clamp((W-2*r-2*rw-16)/2-pw*2-40,150,340);
-  LY.radar={x:W/2-rw-8,y:top+dashH*.5+4,r}; LY.ewr={x:W/2+r+8,y:top+dashH*.5+4,r:rw};
-  LY.left={x:LY.radar.x-r-22-PW,y:top+18,w:PW,h:dashH-30}; LY.right={x:LY.ewr.x+rw+22,y:top+18,w:PW,h:dashH-30}; LY.top=tb; LY.pw=pw;
-  panel(c,LY.left.x,LY.left.y,LY.left.w,LY.left.h); panel(c,LY.right.x,LY.right.y,LY.right.w,LY.right.h);
-  c.fillStyle='#0b1512';c.strokeStyle='#4a545e';c.lineWidth=3;c.beginPath();c.arc(LY.radar.x,LY.radar.y,r+4,0,TAU);c.fill();c.stroke();
+  // Mittarit: tutka ja EWR keskellä levyillään, näytöt sivuilla; levyt keskitetään parina
+  const r=Math.min(dashH*.36,W*.1), rw=r*.82, hr=r+B.ring+B.plate, he=rw+B.ring+B.plate, cyG=top+6+(dashH-6)/2;
+  const left0=W/2-(2*hr+2*he+B.gap)/2;
+  LY.radar={x:left0+hr,y:cyG,r}; LY.ewr={x:left0+2*hr+B.gap+he,y:cyG,r:rw};
+  const edge=pw*1.8+10, bw=clamp(left0-12-edge,190,400), by=top+B.ann+14, bh=H-6-by;
+  // alustalevyt (saumat ja kulmaruuvit) ryhmien alle
+  for(const [x,w] of [[left0-12-bw-B.seam,bw+2*B.seam],[left0-B.seam,2*hr+2*he+B.gap+2*B.seam],[W-left0+12-B.seam,bw+2*B.seam]]){
+    const y=top+8,h=H-y-1;c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=2;rrect(c,x,y,w,h,4);c.stroke();c.strokeStyle='rgba(255,255,255,.07)';c.lineWidth=1;rrect(c,x+1.5,y+1.5,w-3,h-3,4);c.stroke();
+    screw(c,x+5,y+5,2.4);screw(c,x+w-5,y+5,2.4)}
+  // merkkivalorivit näyttöjen yläpuolella
+  ANN.forEach((row,k)=>{const x0=k?W-left0+12:left0-12-bw,n=row.length,lw=(bw-8)/n;
+    raised(c,x0,top+10,bw,B.ann+4,3,'#30353b','#1d2024',3);
+    row.forEach((a,i)=>{const x=x0+4+i*lw+2,y=top+12,w=lw-4,h=B.ann;recess(c,x,y,w,h,2,'#15120e');LY.ann.push({x,y,w,h,a})})});
+  // kytkinpaneelit näyttöjen ulkopuolelle, jos väliä on tarpeeksi
+  LY.sw=[]; const free=left0-12-bw-B.seam-4-edge;
+  if(free>=B.swMin){const pw2=Math.min(free,150);SWITCHES.forEach((row,k)=>{const x0=k?W-left0+12+bw+B.seam+4+(free-pw2):edge+(free-pw2),y0=top+30,h0=dashH-44;
+    raised(c,x0,y0,pw2,h0,5,'#343a41','#1f2327');screw(c,x0+6,y0+6,2.4);screw(c,x0+pw2-6,y0+6,2.4);screw(c,x0+6,y0+h0-6,2.4);screw(c,x0+pw2-6,y0+h0-6,2.4);
+    row.forEach((sw,i)=>{const x=x0+pw2*(i+.5)/row.length,y=y0+h0*.55;
+      c.fillStyle='#0c0d0f';c.beginPath();c.arc(x,y,9,0,TAU);c.fill();
+      const g=c.createRadialGradient(x-2,y-2,1,x,y,7);g.addColorStop(0,'#b8bec4');g.addColorStop(1,'#4a5056');c.fillStyle=g;c.beginPath();
+      for(let j=0;j<6;j++){const a=j*PI/3+PI/6;c.lineTo(x+Math.cos(a)*7,y+Math.sin(a)*7)}c.closePath();c.fill();   // kuusiomutteri
+      LY.sw.push({x,y,sw});LY.labels.push([sw[0],x,y0+13,8])})})}
+  LY.left=mfd(c,left0-12-bw,by,bw,bh,'SYS'); LY.right=mfd(c,W-left0+12,by,bw,bh,'WPN');
+  LY.top=tb; LY.pw=pw;
+  for(const m of [LY.left,LY.right]){const g=hx.createLinearGradient(m.x,m.y,m.x+m.w*.6,m.y+m.h);g.addColorStop(0,'rgba(255,255,255,.07)');g.addColorStop(.45,'rgba(255,255,255,.015)');g.addColorStop(1,'rgba(255,255,255,0)');LY.glare.push({rect:m,g})}
+  gaugePlate(c,LY.radar.x,LY.radar.y,r,'#0b1512','RDR');
   c.strokeStyle='#1d3d33';c.lineWidth=1;for(const k of [.33,.66,1]){c.beginPath();c.arc(LY.radar.x,LY.radar.y,r*k,0,TAU);c.stroke()}
   // Varoittimen runko: renkaat ja 30° jaot (kiinteä, piirretään kerran)
-  const V=LY.ewr;c.fillStyle='#120d0b';c.strokeStyle='#4a545e';c.lineWidth=3;c.beginPath();c.arc(V.x,V.y,V.r+4,0,TAU);c.fill();c.stroke();
+  const V=LY.ewr; gaugePlate(c,V.x,V.y,V.r,'#120d0b','EWR');
   c.strokeStyle='#3d2a1d';c.lineWidth=1;for(const k of [.33,.66,1]){c.beginPath();c.arc(V.x,V.y,V.r*k,0,TAU);c.stroke()}
   for(let i=0;i<12;i++){const a=i*PI/6;c.beginPath();c.moveTo(V.x+Math.sin(a)*V.r*.9,V.y-Math.cos(a)*V.r*.9);c.lineTo(V.x+Math.sin(a)*V.r,V.y-Math.cos(a)*V.r);c.stroke()}
   c.beginPath();c.moveTo(V.x-5,V.y);c.lineTo(V.x+5,V.y);c.moveTo(V.x,V.y-5);c.lineTo(V.x,V.y+5);c.stroke();
+}
+// Joka kehys: lasin heijastus näyttöjen päälle, maalatut tekstit ja merkkivalot
+function drawCockpit(c,blink){
+  for(const G of LY.glare){c.fillStyle=G.g;c.beginPath();G.rect?c.rect(G.rect.x,G.rect.y,G.rect.w,G.rect.h):c.arc(G.x,G.y,G.r,0,TAU);c.fill()}
+  c.fillStyle=CKP.label;for(const [t,x,y,sz,al] of LY.labels){c.font=FONT(sz);c.textAlign=al||'center';c.fillText(t,x,y)}
+  c.font=FONT(9);c.textAlign='center';c.textBaseline='middle';
+  for(const {x,y,w,h,a:[t,on,col,bl]} of LY.ann){const lit=player.alive&&on()&&(!bl||blink);
+    if(lit){c.fillStyle=HC[col];c.globalAlpha=.85;c.fillRect(x+1,y+1,w-2,h-2);c.globalAlpha=1;c.fillStyle='#120f0c'}else c.fillStyle='#4d463c';
+    c.fillText(t,x+w/2,y+h/2+.5)}
+  c.textBaseline='alphabetic';
+  for(const {x,y,sw:[,on,a,b]} of LY.sw){const up=on(),d=up?-1:1;   // vipu: tanko ja pyöreä pää
+    c.strokeStyle='#9aa0a6';c.lineWidth=4;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(x,y+d*15);c.stroke();c.lineCap='butt';
+    c.fillStyle='#d5d9dc';c.beginPath();c.arc(x,y+d*16,3.5,0,TAU);c.fill();
+    c.font=FONT(8);c.textAlign='center';c.fillStyle=up?HC.ink:'#5d615c';c.fillText(a,x,y-24);c.fillStyle=up?'#5d615c':HC.ink;c.fillText(b,x,y+30)}   // valittu asento kirkkaana
 }
 function resize(){
   W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,2);
@@ -1715,6 +1826,7 @@ function drawHUD(dt){
   drawEWR(c,p,fy,blink);
   drawLeftPanel(c,p);
   drawRightPanel(c,p);
+  drawCockpit(c,blink);
   // Siipimiehet (vasen yläkulma)
   c.textAlign='left';c.font=FONT(13);let y=LY.top+30;const x0=clamp(W*.11,60,140);
   c.fillStyle=HC.warn;c.fillText(`Order: ${ORDERS[curOrder]}${wingSilent?' · silence':''}`,x0,y);y+=8;
@@ -1790,17 +1902,20 @@ function drawEWR(c,p,fy,blink){
     if(!k.lock||blink){c.fillText('T',x,y);if(k.lock){c.beginPath();c.arc(x,y,7,0,TAU);c.stroke()}}c.globalAlpha=1}
   for(const M of TH.msl){const a=ang(Math.round(angTo(p.pos,M.m.position)/(PI/4))*PI/4),d=M.m.position.distanceTo(p.pos),rad=R*clamp(d/600,.15,.9);   // ohjusvaroitin: suunta 45° tarkkuudella
     if(blink){c.fillStyle=HC.bad;c.fillText('M',V.x+Math.cos(a)*rad,V.y+Math.sin(a)*rad)}}
-  c.textBaseline='alphabetic';c.fillStyle=HC.dim;c.fillText('EWR',V.x,V.y+R-6);
+  c.textBaseline='alphabetic';
 }
 const SIG_BARS=[['RAD','radar',1.7],['IR','ir',1],['VIS','vis',1.5],['SND','snd',1.5],['EM','em',2.6]];
 function drawLeftPanel(c,p){
   const Lp=LY.left; c.textAlign='left';c.font=FONT(12);c.fillStyle=p.mode==='combat'&&p.restartT<=0?HC.hud:HC.warn;
   c.fillText(p.restartT>0?'RESTARTING':MODES[p.mode].name,Lp.x+10,Lp.y+16);
-  const ds=clamp(Lp.h/42,1.6,2.8);mechDiagram(c,p,Lp.x+18+16*ds,Lp.y+24,ds);
+  const ds=clamp(Lp.h/47,1.5,2.6);mechDiagram(c,p,Lp.x+18+16*ds,Lp.y+24,ds);
   // Oma signaali: palkit ja vihollisen tilannekuvan arvio
-  const bx=Lp.x+Lp.w*.44,bw=Math.max(8,Lp.w*.055),bh=Lp.h-52,by=Lp.y+22;
-  SIG_BARS.forEach(([lab,k,mx],i)=>{const x=bx+i*(bw+7),f=clamp(p.sig[k]/mx,0,1);c.strokeStyle=HC.dim;c.strokeRect(x,by,bw,bh);
-    c.fillStyle=f>.66?HC.bad:f>.33?HC.warn:HC.hud;c.fillRect(x+1,by+bh*(1-f),bw-2,bh*f);c.save();c.translate(x+bw/2+3,by+bh+4);c.font=FONT(9);c.fillStyle=HC.ink;c.textAlign='center';c.fillText(lab,-3,8);c.restore()});
+  // palkit kaavion ja kaasupalkin väliin: väli, leveys ja tekstikoko näytön leveyden mukaan
+  const bx=Lp.x+28+32*ds,step=(Lp.x+Lp.w-40-bx)/SIG_BARS.length,bw=clamp(step*.6,6,16),bh=Lp.h-52,by=Lp.y+22;
+  c.font=FONT(clamp(step*.4,7,9));c.textAlign='center';
+  SIG_BARS.forEach(([lab,k,mx],i)=>{const x=bx+i*step,f=clamp(p.sig[k]/mx,0,1);c.strokeStyle=HC.dim;c.strokeRect(x,by,bw,bh);
+    c.fillStyle=f>.66?HC.bad:f>.33?HC.warn:HC.hud;c.fillRect(x+1,by+bh*(1-f),bw-2,bh*f);c.fillStyle=HC.ink;c.fillText(step<18?lab[0]:lab,x+bw/2,by+bh+12)});   // kapealla näytöllä alkukirjain
+  c.textAlign='left';
   const st=TH.seen<0?['HIDDEN',HC.hud]:TH.seen>=2?['DETECTED',HC.bad]:TH.seen===1?['SUSPECTED',HC.warn]:['LOST',HC.dim];
   c.font=FONT(12);c.fillStyle=st[1];c.fillText(st[0],bx,Lp.y+Lp.h-6);
   const tx=Lp.x+Lp.w-30,tyy=Lp.y+14,th=Lp.h-30;
@@ -1808,22 +1923,26 @@ function drawLeftPanel(c,p){
   c.fillStyle=p.throttle<0?HC.warn:HC.hud;const tv=p.throttle/1.4*th;c.fillRect(tx+2,tv>0?zero-tv:zero,8,Math.abs(tv));
 }
 const GUN_KEY={laser:'LMB',ac:'RMB',mslR:'SPC',mslI:'F'};
+const GUN_ST={radar:'LOCK',hoj:'HOJ',ir:'IR LK'};
+// Asenäyttö: nimi vasemmalla, ammukset ja ohjauksen tila oikealle tasattuna latauspalkin vieressä, lämpöpalkki reunassa
 function drawRightPanel(c,p){
-  const Rp=LY.right,lh=Math.min(18,(Rp.h-14)/6); c.textAlign='left';c.font=FONT(12);
+  const Rp=LY.right,lh=Math.min(18,(Rp.h-8)/7),bx=Rp.x+Rp.w-64,hxp=Rp.x+Rp.w-20; c.font=FONT(11);
   const tgt=p.target&&p.target.alive?p.target:null;
   p.guns.forEach((g,i)=>{const y=Rp.y+14+i*lh;
     let st='';if(!g.dead&&g.w.kind==='missile'){const gd=guideFor(p,g,tgt);
-      st=gd==='radar'?'LOCKED':gd==='hoj'?'HOJ':gd==='ir'?'IR LOCK':g.w.guide==='radar'&&tgt&&p.lock.t===tgt?Math.round(p.lock.time/SENS.lockT*100)+' %':'unguided'}
-    c.fillStyle=g.dead?'#555':g.cd>0||g.burst>0?HC.dim:HC.hud;
-    c.fillText(`${GUN_KEY[g.key]}  ${g.w.name}${g.dead?' — destroyed':''}`,Rp.x+10,y+4);
-    if(!g.dead){c.fillStyle=HC.ink;c.fillText(`${g.ammo<Infinity?g.ammo:''} ${st}`,Rp.x+Rp.w*.5,y+4)}
-    if(!g.dead){const bx=Rp.x+Rp.w-82;c.fillStyle='#1d3d33';c.fillRect(bx,y-4,40,5);c.fillStyle=g.cd>0?HC.warn:HC.hud;c.fillRect(bx,y-4,40*(1-g.cd/g.w.cool),5)}});
-  const sy=Rp.y+14+4*lh+6;c.fillStyle=HC.ink;
-  c.fillText(`T radar ${radarActive(p)?'ACT':'PASS'}   G ECM ${p.hasEcm?(p.ecmOn?'ON':'off'):'—'}`,Rp.x+10,sy);
-  c.fillText(`Q chaff ${p.cm.chaff}  E flare ${p.cm.flare}  B decoy ${p.cm.decoy}  M smoke ${p.cm.smoke}`,Rp.x+10,sy+lh);
-  const hxp=Rp.x+Rp.w-26,hf=clamp(p.heat/100,0,1);c.strokeStyle=HC.dim;c.strokeRect(hxp,Rp.y+10,14,Rp.h-24);
-  c.fillStyle=hf>.8?HC.bad:hf>.55?HC.warn:HC.hud;c.fillRect(hxp+2,Rp.y+10+(Rp.h-24)*(1-hf),10,(Rp.h-24)*hf);
-  c.textAlign='center';c.font=FONT(10);c.fillStyle=HC.ink;c.fillText('HEAT',hxp+7,Rp.y+Rp.h-3);
+      st=GUN_ST[gd]||(g.w.guide==='radar'&&tgt&&p.lock.t===tgt?Math.round(p.lock.time/SENS.lockT*100)+'%':'—')}
+    c.textAlign='left';c.fillStyle=g.dead?'#555':g.cd>0||g.burst>0?HC.dim:HC.hud;
+    c.fillText(`${GUN_KEY[g.key]} ${Rp.w<250?g.w.short:g.w.name}`,Rp.x+8,y+4);   // kapealla näytöllä lyhyt nimi
+    if(g.dead){c.textAlign='right';c.fillText('DESTROYED',bx+38,y+4);return}
+    c.textAlign='right';c.fillStyle=HC.ink;c.fillText(`${g.ammo<Infinity?g.ammo:''} ${st}`,bx-6,y+4);
+    c.fillStyle='#1d3d33';c.fillRect(bx,y-3,38,5);c.fillStyle=g.cd>0?HC.warn:HC.hud;c.fillRect(bx,y-3,38*(1-g.cd/g.w.cool),5)});
+  const sy=Rp.y+14+4*lh+4;c.textAlign='left';c.fillStyle=HC.ink;
+  c.fillText(`T radar ${radarActive(p)?'ACT':'PASS'}   G ECM ${p.hasEcm?(p.ecmOn?'ON':'off'):'—'}`,Rp.x+8,sy);
+  c.fillText(`Q chaff ${p.cm.chaff}   E flare ${p.cm.flare}`,Rp.x+8,sy+lh);
+  c.fillText(`B decoy ${p.cm.decoy}   M smoke ${p.cm.smoke}`,Rp.x+8,sy+2*lh);
+  const hf=clamp(p.heat/100,0,1),hh=Rp.h-24;c.strokeStyle=HC.dim;c.strokeRect(hxp,Rp.y+8,12,hh);
+  c.fillStyle=hf>.8?HC.bad:hf>.55?HC.warn:HC.hud;c.fillRect(hxp+2,Rp.y+8+hh*(1-hf),8,hh*hf);
+  c.textAlign='center';c.font=FONT(9);c.fillStyle=HC.ink;c.fillText('HEAT',hxp+6,Rp.y+Rp.h-4);
 }
 const f1=v=>v.toFixed(1);
 function drawDebug(c){ // rautalankanäkymä: signaalit, havaintotasot ja lukitukset jokaisen robotin päällä
