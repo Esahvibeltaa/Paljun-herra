@@ -500,3 +500,12 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - Kojelaudalla on harjatun metallin kuvio ja alustalevyjen saumat ruuveineen, ja ikkunapilareissa varjoreuna.
 - Staattiset osat piirretään välimuistikankaalle vain koon muuttuessa. Tekstit, merkkivalot, vivut ja lasin heijastus piirretään joka kehys (GRAFIIKKAOHJE 4). Kehysaika ennallaan (~3 ms ohjelmistorenderöinnissä).
 - Kapealla näytöllä (1024 px) asekentissä on lyhyet nimet ja signaalipalkeissa alkukirjaimet. Kojelauta on 26 % näytön korkeudesta.
+
+## Maaston piirron optimointi (v0.5.3)
+
+- Maasto, puut ja kivet jaetaan 7×7 lohkoon. Kehyksessä piirretään vain lohkot, jotka ovat sumun kantaman (+40 m) sisällä ja näkökartiossa (three.js frustum culling lohkoittain).
+- Sumu lasketaan etäisyytenä kamerasta (ei syvyytenä), joten lohkot eivät ilmesty ruudun reunoille näkyvästi.
+- Kaukaiset puut (>500 m) piirretään kevyemmällä mallilla. Varjokartta piirretään vain lähilohkoista.
+- Säteen osumat (castRay) testataan vain maaston esteisiin (blockMeshes), ei koko näkymään.
+- Keskinäkymä: kolmioita 85,6 k → 28,5 k. Piirtokutsuja tulee enemmän (6 → 60). Shift+F-mittarissa näkyvät nyt myös piirtokutsut ja kolmiot.
+- Jatkoideat: mechien osien yhdistäminen nivelryhmittäin (suurin säästö piirtokutsuissa), kevyemmät ääriviivat, maaston LOD ja helmat, varjokartan säätö ja dynaaminen resoluutio.

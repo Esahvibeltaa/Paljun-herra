@@ -91,6 +91,9 @@ const ctx2d=c=>c.getContext('2d',{willReadFrequently:true});
 
 // ---------- Säädettävät arvot ----------
 const WORLD={size:1400,seg:140,edge:.78};
+// Maailma jaetaan n×n ruutuun: näkymän (ja varjokameran) ulkopuoliset ruudut karsitaan, sumun taakse jäävät piilotetaan
+// (fogPad = varmuusvara), puut vaihtuvat yksinkertaisiksi treeLod-metrin jälkeen
+const CHUNK={n:7,fogPad:40,treeLod:500};
 const RIDGE={scale:190,height:34,sharp:5};   // harjanteiden mittakaava (m), korkeus (m) ja terävyys (suurempi = kapeampi selänne)
 const CELL=WORLD.size/WORLD.seg, HALF=WORLD.size/2, NV=WORLD.seg+1;
 const SKY={top:0x26365a,mid:0x8a6f86,hor:0xeaa877,fog:0xd49d7c,sun:0xffe3b3};
@@ -239,6 +242,8 @@ const ELINES={
 const scene=new THREE.Scene();
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+// Sumu etäisyyden (ei syvyyden) mukaan: ei muutu katsetta käännettäessä, vastaa fogVis-laskentaa ja sallii ruutujen karsinnan sumun takana
+THREE.ShaderChunk.fog_vertex='#ifdef USE_FOG\n\tfogDepth = length( mvPosition.xyz );\n#endif';
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap;
 const camera=new THREE.PerspectiveCamera(70,1,.5,3600); camera.rotation.order='YXZ';
 scene.background=new THREE.Color(SKY.fog);
@@ -283,6 +288,12 @@ const rainMesh=(()=>{const n=WX.drops,pos=new Float32Array(n*6),tip=new Float32A
   const m=new THREE.LineSegments(g,rainMat);m.frustumCulled=false;m.visible=false;scene.add(m);return m})();
 const FOG0={near:scene.fog.near,far:scene.fog.far};
 function setWeather(r){WX.rain=r;scene.fog.near=FOG0.near*(1-WX.fogNear*r);scene.fog.far=FOG0.far*(1-WX.fogFar*r);rainMesh.visible=r>0;rainMat.uniforms.amt.value=r}
+// Ruutujen karsinta kameran mukaan: sumun taakse jäävät piiloon, puut kaukana yksinkertaisina.
+// Näkökartion ulkopuoliset ruudut karsii three.js itse (frustumCulled). far = Infinity lämpökameralle (näkee usvan läpi).
+function cullChunks(cam,far){
+  for(const ch of chunks){const d=Math.hypot(cam.x-ch.x,cam.z-ch.z),vis=d-ch.r<far,lo=d-ch.r>CHUNK.treeLod;
+    ch.terrain.visible=vis; if(ch.block)ch.block.visible=vis; if(ch.treeHi){ch.treeHi.visible=vis&&!lo;ch.treeLo.visible=vis&&lo}}
+}
 function updateRain(){if(!WX.rain)return;rainMat.uniforms.cam.value.copy(camera.position);rainMat.uniforms.t.value=performance.now()/1000}
 
 // ---------- Lämpökamera ----------
@@ -347,8 +358,11 @@ function hAt(x,z){
   return lerp(lerp(HGT[k],HGT[k+1],u),lerp(HGT[k+NV],HGT[k+NV+1],u),v);
 }
 const TC={moss:new THREE.Color(0x6f7d3c),heath:new THREE.Color(0x96603a),ochre:new THREE.Color(0xa38c4a),rock:new THREE.Color(0x8a847c),snow:new THREE.Color(0xe2ddd3)};
+const chunks=Array.from({length:CHUNK.n*CHUNK.n},(_,k)=>{const sz=WORLD.size/CHUNK.n,i=k%CHUNK.n,j=(k/CHUNK.n)|0;
+  return {x:-HALF+(i+.5)*sz,z:-HALF+(j+.5)*sz,r:sz*.75,terrain:null,treeHi:null,treeLo:null,block:null}});
+const chunkOf=(x,z)=>chunks[clamp(((z+HALF)/WORLD.size*CHUNK.n)|0,0,CHUNK.n-1)*CHUNK.n+clamp(((x+HALF)/WORLD.size*CHUNK.n)|0,0,CHUNK.n-1)];
 (()=>{
-  const pos=new Float32Array(WORLD.seg*WORLD.seg*18),col=new Float32Array(pos.length),c=new THREE.Color();
+  const cs=WORLD.seg/CHUNK.n, pos=new Float32Array(cs*cs*18),col=new Float32Array(pos.length),c=new THREE.Color();
   let o=0;
   const tri=(ax,az,bx,bz,cx,cz)=>{
     const ay=hAt(ax,az),by=hAt(bx,bz),cy=hAt(cx,cz),h=(ay+by+cy)/3;
@@ -360,12 +374,13 @@ const TC={moss:new THREE.Color(0x6f7d3c),heath:new THREE.Color(0x96603a),ochre:n
     const j=.94+hash(ax,az)*.1; c.multiplyScalar(j);
     for(const [x,y,z] of [[ax,ay,az],[bx,by,bz],[cx,cy,cz]]){pos[o]=x;pos[o+1]=y;pos[o+2]=z;col[o]=c.r;col[o+1]=c.g;col[o+2]=c.b;o+=3}
   };
-  for(let j=0;j<WORLD.seg;j++)for(let i=0;i<WORLD.seg;i++){
-    const x0=-HALF+i*CELL,z0=-HALF+j*CELL,x1=x0+CELL,z1=z0+CELL;
-    tri(x0,z0,x0,z1,x1,z0); tri(x1,z0,x0,z1,x1,z1);
-  }
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3)); g.computeVertexNormals();
-  const m=new THREE.Mesh(g,vcolMat); m.receiveShadow=true; m.userData.terrain=true; scene.add(m);
+  chunks.forEach((ch,k)=>{o=0;const ci=k%CHUNK.n,cj=(k/CHUNK.n)|0;
+    for(let j=cj*cs;j<(cj+1)*cs;j++)for(let i=ci*cs;i<(ci+1)*cs;i++){
+      const x0=-HALF+i*CELL,z0=-HALF+j*CELL,x1=x0+CELL,z1=z0+CELL;
+      tri(x0,z0,x0,z1,x1,z0); tri(x1,z0,x0,z1,x1,z1);
+    }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos.slice(),3)); g.setAttribute('color',new THREE.BufferAttribute(col.slice(),3)); g.computeVertexNormals();
+    const m=new THREE.Mesh(g,vcolMat); m.receiveShadow=true; m.userData.terrain=true; scene.add(m); ch.terrain=m;});
 })();
 
 // ---------- Maaston esineet yhdistettyinä verkoiksi (vähän piirtokutsuja) ----------
@@ -388,26 +403,32 @@ function spot(minR,maxSlope){ // satunnainen paikka, joka ei ole liian jyrkkä e
     const s=Math.abs(hAt(x+4,z)-hAt(x-4,z))+Math.abs(hAt(x,z+4)-hAt(x,z-4)); if(s<maxSlope)return [x,z]}
   return null;
 }
-let blockMesh;
+const blockMeshes=[];   // kivet ja rakennukset ruuduittain (säteet ja varjot)
 const COVER=new Float32Array(COVER_N*COVER_N).fill(1);   // näkyvän signaalin kerroin (1 = aukea)
 (()=>{
-  const trees=[],block=[];
-  const trunk=new THREE.CylinderGeometry(.35,.55,3,5),coneA=new THREE.ConeGeometry(3.3,6.5,6),coneB=new THREE.ConeGeometry(2.3,5,6);
+  // näkymättömät pohjat ja kannet pois (avoimet kartiot ja runko): puolet vähemmän kolmioita. Kaukainen puu = yksi kartio.
+  const trunk=new THREE.CylinderGeometry(.35,.55,3,5,1,true),coneA=new THREE.ConeGeometry(3.3,6.5,6,1,true),coneB=new THREE.ConeGeometry(2.3,5,6,1,true),coneLo=new THREE.ConeGeometry(3.3,11,5,1,true);
+  const parts=()=>chunks.map(()=>[]), treeHi=parts(), treeLo=parts(), block=parts();
   for(let i=0;i<1400;i++){const p=spot(60,6);if(!p)continue;const [x,z]=p,y=hAt(x,z),s=.9+srnd()*.6,r=srnd()*TAU;
     if(y>105||vnoise(x/140+11,z/140+5)<.55&&srnd()>.12)continue;   // puut kasvavat metsiköiksi, joihin voi piiloutua
     COVER[clamp(((z+HALF)/COVER_CELL)|0,0,COVER_N-1)*COVER_N+clamp(((x+HALF)/COVER_CELL)|0,0,COVER_N-1)]*=.9;
-    trees.push({geo:trunk,mat:mat4(x,y+1.5*s,z,r,s),color:0x4a3626},{geo:coneA,mat:mat4(x,y+6*s,z,r,s),color:0x2f4a32},{geo:coneB,mat:mat4(x,y+10*s,z,r+.5,s),color:0x3a5a38});}
+    const k=chunks.indexOf(chunkOf(x,z));
+    treeHi[k].push({geo:trunk,mat:mat4(x,y+1.5*s,z,r,s),color:0x4a3626},{geo:coneA,mat:mat4(x,y+6*s,z,r,s),color:0x2f4a32},{geo:coneB,mat:mat4(x,y+10*s,z,r+.5,s),color:0x3a5a38});
+    treeLo[k].push({geo:coneLo,mat:mat4(x,y+7*s,z,r,s),color:0x33503a});}
   const rock=new THREE.DodecahedronGeometry(1,0);
   for(let i=0;i<90;i++){const p=spot(50,14);if(!p)continue;const [x,z]=p,s=3+srnd()*7;
-    block.push({geo:rock,mat:mat4(x,hAt(x,z)+s*.25,z,srnd()*TAU,s*(1+srnd()*.5),s*(.6+srnd()*.4),s),color:0x7f7a73}); colliders.push({x,z,r:s*1.1});}
+    block[chunks.indexOf(chunkOf(x,z))].push({geo:rock,mat:mat4(x,hAt(x,z)+s*.25,z,srnd()*TAU,s*(1+srnd()*.5),s*(.6+srnd()*.4),s),color:0x7f7a73}); colliders.push({x,z,r:s*1.1});}
   const box=new THREE.BoxGeometry(1,1,1);
   for(let i=0;i<16;i++){const p=spot(90,5);if(!p)continue;const [x,z]=p,y=hAt(x,z)-1.5,r=srnd()*PI;
     const w=14+srnd()*14,d=10+srnd()*10,h=8+srnd()*12,cr=Math.cos(r),sr=Math.sin(r);
-    block.push({geo:box,mat:mat4(x,y+h/2,z,r,w,h,d),color:0x8e8a82});
-    block.push({geo:box,mat:mat4(x+cr*w*.25,y+h+1.5,z-sr*w*.25,r,w*.5,3,d*.9),color:0x6d6a64}); // sortunut yläkerta
-    block.push({geo:box,mat:mat4(x,y+.6,z,r,w+2,1.2,d+2),color:0x5c5852});   // sokkeli
+    const B=block[chunks.indexOf(chunkOf(x,z))];
+    B.push({geo:box,mat:mat4(x,y+h/2,z,r,w,h,d),color:0x8e8a82});
+    B.push({geo:box,mat:mat4(x+cr*w*.25,y+h+1.5,z-sr*w*.25,r,w*.5,3,d*.9),color:0x6d6a64}); // sortunut yläkerta
+    B.push({geo:box,mat:mat4(x,y+.6,z,r,w+2,1.2,d+2),color:0x5c5852});   // sokkeli
     colliders.push({x,z,r:Math.max(w,d)*.55});}
-  if(trees.length)mergeParts(trees).userData.therm=THERM.tree; blockMesh=mergeParts(block); blockMesh.userData.therm=THERM.rock;
+  chunks.forEach((ch,k)=>{
+    if(treeHi[k].length){ch.treeHi=mergeParts(treeHi[k]);ch.treeLo=mergeParts(treeLo[k]);ch.treeLo.castShadow=false;ch.treeHi.userData.therm=ch.treeLo.userData.therm=THERM.tree}
+    if(block[k].length){ch.block=mergeParts(block[k]);ch.block.userData.therm=THERM.rock;blockMeshes.push(ch.block)}});
 })();
 
 // ---------- Hiukkaset: yksi Points-olio, kuusikulmaiset litteät hiutaleet ----------
@@ -725,7 +746,7 @@ function nearBlocker(o,d,len){
 function castRay(o,d,maxD,self,mechsToo=true){
   RH.mech=null;RH.mesh=null;RH.decoy=null;
   let best=Math.min(terrainHit(o,d,maxD),maxD);
-  if(nearBlocker(o,d,best)){ray.set(o,d);ray.far=best;hitTmp.length=0;ray.intersectObject(blockMesh,false,hitTmp);if(hitTmp.length)best=Math.min(best,hitTmp[0].distance)}
+  if(nearBlocker(o,d,best)){ray.set(o,d);ray.far=best;hitTmp.length=0;ray.intersectObjects(blockMeshes,false,hitTmp);if(hitTmp.length)best=Math.min(best,hitTmp[0].distance)}
   if(mechsToo){ray.set(o,d);ray.far=best;hitTmp.length=0;ray.intersectObjects(hitList,false,hitTmp);
     for(const h of hitTmp){const u=h.object.userData;if(u.mech===self)continue;
       if(h.distance<best){best=h.distance;RH.mesh=h.object;RH.mech=u.mech||null;RH.decoy=u.decoy||null;RH.point.copy(h.point);
@@ -1258,7 +1279,7 @@ function renderZoom(){
     if(!thHide.length)thHide.push(sky,sunDisc,points,rainMesh,zoneMesh,...beams.map(B=>B.m));
     const vis=thHide.map(o=>o.visible); for(const o of thHide)o.visible=false;
     const u=thMat.uniforms; u.sun.value.copy(sunDir); u.flat_.value=1-WX.irFlat*WX.rain; u.att.value=THERM.att+WX.irAtt*WX.rain;
-    scene.overrideMaterial=thMat; zcam.layers.enable(1); const bg=scene.background; scene.background=null;
+    cullChunks(camera.position,Infinity); scene.overrideMaterial=thMat; zcam.layers.enable(1); const bg=scene.background; scene.background=null;
     renderer.setRenderTarget(thRT); renderer.setClearColor(0x2a2a2a,1); renderer.clear(); renderer.render(scene,zcam); renderer.setRenderTarget(null);
     scene.overrideMaterial=null; zcam.layers.disable(1); scene.background=bg; thHide.forEach((o,i)=>o.visible=vis[i]);
     thView.material.uniforms.t.value=gameT;
@@ -1858,7 +1879,7 @@ function drawHUD(dt){
     for(const ln of lines){c.fillStyle=mm.col;hudText(c,ln,mx,ry);ry+=MSG.line}ry+=4}
   c.globalAlpha=1;
   if(bannerT>0){bannerT-=dt;c.globalAlpha=Math.min(1,bannerT);c.font=FONT(30);c.textAlign='center';c.fillStyle=HC.warn;c.fillText(banner,cx,LY.bannerY);c.globalAlpha=1}
-  if(showFps){c.font=FONT(13);c.textAlign='left';c.fillStyle='#fff';c.fillText(`${fpsVal} fps · ${msVal.toFixed(1)} ms`,10,H-dashH-60)}
+  if(showFps){c.font=FONT(13);c.textAlign='left';c.fillStyle='#fff';c.fillText(`${fpsVal} fps · ${msVal.toFixed(1)} ms · ${rinfo.calls} calls · ${(rinfo.tris/1000).toFixed(0)}k tris`,10,H-dashH-60)}
 }
 function drawRadar(c,p,fy,pic,dead){
   const R=LY.radar,rr=R.r,range=800;
@@ -2007,6 +2028,7 @@ $('resume').onclick=()=>setPause(false);
 $('again').onclick=()=>startMission();
 
 // ---------- Pääsilmukka ----------
+const rinfo={calls:0,tris:0};
 let last=performance.now(),fpsVal=0,msVal=0,fpsN=0,fpsT=0;
 function frameLoop(now){
   requestAnimationFrame(frameLoop);
@@ -2023,13 +2045,14 @@ function frameLoop(now){
   if(player)updateCamera(state==='play'?dt:0);
   else{const a=now/9000;camera.position.set(Math.sin(a)*160,hAt(Math.sin(a)*160,Math.cos(a)*160)+40,Math.cos(a)*160);camera.lookAt(0,20,0);sky.position.copy(camera.position);sunDisc.position.copy(camera.position).addScaledVector(sunDir,2800);sunDisc.lookAt(camera.position)}
   updateRain();
-  renderer.render(scene,camera);
+  cullChunks(camera.position,scene.fog.far+CHUNK.fogPad);
+  renderer.render(scene,camera); rinfo.calls=renderer.info.render.calls; rinfo.tris=renderer.info.render.triangles;   // pääkuva + varjokartta
   if(zoom&&state!=='menu'&&player&&player.alive)renderZoom();
   drawHUD(dt);
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
 resize(); requestAnimationFrame(frameLoop);
-window.__rp={get ms(){return msVal},setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+window.__rp={get ms(){return msVal},rinfo,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>
