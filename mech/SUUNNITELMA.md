@@ -475,3 +475,18 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - Zoom pidentää optisen tunnistuksen kantamaa (`ZOOM.idRange` 1 / 1,5 / 2): 550 m tunnistus onnistuu 8×-zoomilla.
 - HUD: nopeus km/h ja kaasu (vasen asteikko), korotus ±30° torson rajoineen (oikea), torson kierto L/R asteina, gimbaalin rajan kulmamerkit, etäisyys tähtäimen alla. Lukemat ääriviivatekstinä (`hudText`).
 - Suorituskyky: zoom-kuva käyttää pääkuvan varjokarttaa. Ohjelmistorenderöinnissä kehysaika 2,5 → 5,5 ms, koska maasto on yksi 85 000 kolmion verkko eikä rajaudu pois kapeasta näkymästä. Näytönohjaimella lisäkuorma on pieni. Jatkossa maaston paloittelu auttaisi molempia kameroita.
+
+## HUD-korjaukset, lämpökamera, sää ja savu (v0.5.1)
+
+- Radioviestit vasempaan yläkulmaan tavoitteiden alle, näkyvät 5 s (`MSG`). Uusin ylimpänä, eivätkä ne mene zoom-ikkunan tai nopeusasteikon päälle.
+- Kompassissa keltainen kolmio näyttää jalkojen suunnan (yli ±45°: nuoli reunassa) ja lukema `LEGS R/L xxx°`. Torson kiertomittari poistui tähtäimen vierestä.
+- Nopeus poistettu vasemmasta paneelista (näkyy tähtäimen vieressä). Tehtävän otsikko varoitusten alle, pienempi.
+- **Lämpökamera (I)** zoom-ikkunassa: oma 112×78-renderöintikohde, pehmeä skaalaus, anturikohina ja kiinteä sarakekuvio, valkoinen = kuuma.
+  Lämpötila kappaleittain ohitusmateriaalilla (`thMat`, `onBeforeRender`-koukku): robotti signaalin `sig.ir` mukaan (osakohtaiset kertoimet, romu jäähtyy),
+  maasto aurinkoon päin lämpimämpi, lumi kylmä, puut viileitä, ohjukset, ammukset, räjähdykset ja soihdut kuumia. Usvan läpi näkee, mutta tunnistus on hitaampaa (karkea kuva, `THERM.idMul`).
+- **Sää** (`WX`): 40 %:n todennäköisyydellä sataa tehtävän alussa. Sade näkyy viivoina (varjostin liikuttaa niitä, ei prosessorityötä), lähentää sumua,
+  vaimentaa IR:ää matkan mukaan (anturit, EWR, IR-ohjusten hakupää, lämpökamera), tasoittaa pintojen lämpöeroja ja peittää askelten äänen.
+- **Monispektrinen savu (M, 3 kpl)**: kolme pilveä torson suuntaan. Peittää näön, IR:n, lämpökameran, optisen tunnistuksen ja IR-ohjuksen hakupään (läpäisy `smokeT` = exp(−tiheys × matka pilvessä)).
+  Tutkaa vaimentaa vain 15 %. Lämpökameralle pilvi on läpinäkymätön pallo kerroksessa 1, jota pääkamera ei piirrä.
+- Mittaus (ohjelmistorenderöinti, kohinainen): normaali 3,2 ms, zoom 3,2–5,5 ms, lämpökamera 6,4 ms, sade 4,9 ms.
+- Seuraavaksi: ohjaamon 3D-mallin hiominen.
