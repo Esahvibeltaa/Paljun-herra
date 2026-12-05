@@ -533,3 +533,13 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - Mallina taisteluhelikopterin ohjaamo. Etuviistojen 45° ikkunoiden jälkeen sivuikkunat jatkuvat suoraan pilotin sivulle istuimen selkänojan linjaan (0,2 m silmän takana). Ennen ne loppuivat hassusti pilotin eteen. Ikkunan takareunassa on B-pilari, ja sen takana seinä on umpinainen.
 - Ikkunoiden karmeissa ja B-pilarissa on niittirivit (kevyt 5-sivuinen kupu, ~30 kolmiota). Mittariston päällä on häikäisysuoja reunalistoineen ja sivuikkunoiden yläpuolella tartuntakahvat.
 - Ohjaamo ja pilotti ovat yhteensä noin 8 800 kolmiota. Kehysaika ennallaan.
+
+## Taisteluhelikopterin kuomu (v0.6.3)
+
+- Ohjaamo ei enää näytä traktorin hytiltä. Mallina taisteluhelikopterin ohjaamo:
+  - Tasolevyistä koottu kuomu: tuulilasi kallistuu taakse (alareuna 0,86 m, yläreuna 0,52 m silmästä), ja sivulasit kallistuvat sisäänpäin (leveys 1,0 m alhaalla, 0,8 m ylhäällä).
+  - Viistot pilarit ja karmit niittiriveineen. Pinnat ovat vapaita nelikulmioita, joten kaltevat seinät ja katto sulkeutuvat ilman rakoja.
+  - Sivulasin alareuna laskee eteenpäin: selkänojan kohdalla −0,36 m ja viistolasin kulmassa −0,52 m silmästä, joten sivulle ja alas näkee kuten helikopterista.
+  - Katon etuosassa on lasitettu kattoikkuna poikki- ja keskipuitteineen, ja kehyksessä kuomun punainen irrotuskahva. Oven kohdalla on jakopuite sivulasissa.
+  - Istuimessa on khakinen pehmuste ja tummat panssaroidut sivusiivet. Kattoluukkua siirrettiin 5 cm taaksepäin kattoikkunan tieltä.
+- Kehysaika ennallaan (vertailu edelliseen versioon 2,7–3,9 vs 2,8–3,5 ms).
