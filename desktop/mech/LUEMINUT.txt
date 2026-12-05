@@ -27,6 +27,18 @@ VAATIMUKSET
   käynnisty, asenna "WebView2 Runtime" Microsoftin sivuilta
   (developer.microsoft.com/microsoft-edge/webview2) ja yritä uudelleen.
 
+VR (META QUEST 3, KOKEILUVERSIO)
+Windows-ikkunassa ei ole VR-tukea, joten VR-peli avautuu selaimeen:
+1. Yhdistä Quest 3 tietokoneeseen Air Linkillä tai Link-kaapelilla.
+2. Käynnistä peli ja paina valikossa "Play in VR (opens browser)".
+   Peli aukeaa oletusselaimessa (Edge tai Chrome).
+3. Paina selaimessa olevassa pelissä "VR: off", niin se vaihtuu
+   asentoon "VR: on", ja aloita tehtävä. Tehtävä alkaa laseissa.
+4. Pidä pelin ikkuna auki koko ajan: selain hakee pelin siitä.
+- Näppäimistö ja hiiri ohjaavat robottia myös VR:ssä.
+- Esc poistuu VR:stä ja pysäyttää pelin, "Resume in VR" palaa laseihin.
+- Mittaristo näkyy toistaiseksi paneelina kojelaudalla.
+
 VINKIT
 - Hiiri lukittuu peliin, kun tehtävä alkaa. Esc vapauttaa hiiren
   ja pysäyttää pelin.
