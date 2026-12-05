@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -39,37 +39,37 @@ button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
 <canvas id="hud"></canvas>
 <div class="ov" id="menu"><div class="card">
   <h1>RAUTAPARVI</h1>
-  <p class="sub">Ohjaat Vartija-taisterobottia ohjaamosta. Näe ensin, älä tule nähdyksi. Kolme siipimiestä seuraa käskyjäsi, ainakin useimmiten.</p>
+  <p class="sub">You pilot a Warden battle mech from the cockpit. See first, stay unseen. Three wingmen follow your orders, most of the time.</p>
   <div class="mis">
-    <div><button id="startRecon">Tiedustelu: Hiljainen silmä</button><p>Hiivi harjun yli, tunnista neljä vihollista ja palaa. Hälytys tekee illasta pitkän.</p></div>
-    <div><button id="start">Puolustus: Laakson pito</button><p>Kolme hyökkäysaaltoa. Vetäytyä saa, mutta siitä ei kirjoiteta lauluja.</p></div>
+    <div><button id="startRecon">Recon: Silent Eye</button><p>Sneak over the ridge, identify four hostiles and come back. An alarm makes for a long evening.</p></div>
+    <div><button id="start">Defense: Hold the Valley</button><p>Three assault waves. Retreat is allowed, but nobody writes songs about it.</p></div>
   </div>
   <div class="keys">
-    <b>W / S</b><span>kaasu eteen / taakse (jää päälle), X pysäyttää</span>
-    <b>A / D</b><span>jalkojen kääntö</span>
-    <b>Hiiri</b><span>torson kääntö ja tähtäys, C keskittää torson</span>
-    <b>Vasen / oikea nappi</b><span>keskilaser (pidä tähtäin paikallaan) / autotykki</span>
-    <b>Väli / F</b><span>tutkaohjus (vaatii tutkalukituksen) / IR-ohjus (vaatii lämpölukituksen)</span>
-    <b>R</b><span>valitse kohde omasta tilannekuvasta</span>
-    <b>Tähtäin kohteessa</b><span>optinen tunnistus: pidä vihollinen tähtäimessä hetki (passiivinen, ei paljasta)</span>
-    <b>T / G</b><span>tutka aktiivinen ↔ passiivinen / häirintä (ECM)</span>
-    <b>Y · H / J · rulla</b><span>tutkan sektori 360° → 180° → 45° · sektorin suunta vasemmalle / oikealle</span>
-    <b>Z</b><span>tehotila: taistelu → hiljainen → sammutus → käynnistys</span>
-    <b>Q / E / B</b><span>silppu / soihdut / harhamajakka</span>
-    <b>1 2 3 4 5</b><span>siipimiehille: hyökkää kohteeseeni · muodostelmaan · asema · vapaa tuli · hiljaisuus</span>
-    <b>N</b><span>pilottien radiopuhe (englanniksi) päälle / pois</span>
-    <b>F2</b><span>rautalankanäkymä: signaalit ja havaintotasot</span>
-    <b>Esc</b><span>tauko</span>
+    <b>W / S</b><span>throttle forward / back (stays set), X stops</span>
+    <b>A / D</b><span>turn legs</span>
+    <b>Mouse</b><span>torso twist and aim, C centers the torso</span>
+    <b>Left / right button</b><span>medium laser (hold the aim steady) / autocannon</span>
+    <b>Space / F</b><span>radar missile (needs radar lock) / IR missile (needs heat lock)</span>
+    <b>R</b><span>select target from your own picture</span>
+    <b>Crosshair on target</b><span>optical ID: keep a hostile in the crosshair for a moment (passive, does not reveal you)</span>
+    <b>T / G</b><span>radar active ↔ passive / jamming (ECM)</span>
+    <b>Y · H / J · wheel</b><span>radar sector 360° → 180° → 45° · sector direction left / right</span>
+    <b>Z</b><span>power mode: combat → silent → shutdown → restart</span>
+    <b>Q / E / B</b><span>chaff / flares / decoy beacon</span>
+    <b>1 2 3 4 5</b><span>wingmen: attack my target · form up · hold · weapons free · radio silence</span>
+    <b>N</b><span>radio voices on / off</span>
+    <b>F2</b><span>debug view: signatures and detection levels</span>
+    <b>Esc</b><span>pause</span>
   </div>
-  <p class="note">Vaatii näppäimistön ja hiiren. Shift+F näyttää kehysnopeuden.</p>
+  <p class="note">Requires keyboard and mouse. Shift+F shows the frame rate.</p>
 </div></div>
 <div class="ov" id="pause" hidden><div class="card">
-  <h2>Tauko</h2><p class="sub">Reaktori tyhjäkäynnillä. Kahvinkeitin ei.</p>
-  <button id="resume">Jatka</button>
+  <h2>Paused</h2><p class="sub">Reactor idling. The coffee maker is not.</p>
+  <button id="resume">Resume</button>
 </div></div>
 <div class="ov" id="end" hidden><div class="card">
   <h2 id="endTitle"></h2><div id="stats"></div>
-  <div class="row"><button id="again">Uudelleen</button><button id="toMenu">Valikkoon</button></div>
+  <div class="row"><button id="again">Retry</button><button id="toMenu">Main menu</button></div>
 </div></div>
 <script src="three.min.js"></script>
 <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>')</script>
@@ -97,33 +97,33 @@ const OUTLINE=.24;               // ääriviivan paksuus (yksikköä)
 const HIP={human:{a:.15,y:10.2},bird:{a:.7,y:8.0}}; // jalkojen perusasento ja lantion korkeus
 // Aseet: pen = läpäisy (mm), penFar = läpäisy kantaman päässä, dmg = rakennevaurio läpäisystä, wear = panssarin kuluma (mm)
 const WPN={
-  laser:{name:'Keskilaser',kind:'beam',type:'energy',pen:30,dmg:9,wear:18,heat:7,cool:.9,dur:.5,range:450},
-  ac:{name:'Autotykki 30',kind:'shell',type:'kinetic',pen:75,penFar:45,dmg:4,wear:5,heat:1.2,cool:1.1,burst:3,gap:.09,speed:850,range:650,ammo:90},
-  mslR:{name:'Tutkaohjus',kind:'missile',guide:'radar',type:'heat',pen:120,dmg:10,wear:10,heat:4,cool:3.2,count:2,speed:130,range:800,ammo:12},
-  mslI:{name:'IR-ohjus',kind:'missile',guide:'ir',type:'heat',pen:100,dmg:9,wear:10,heat:4,cool:3.2,count:2,speed:120,range:600,ammo:12}
+  laser:{name:'Medium Laser',kind:'beam',type:'energy',pen:30,dmg:9,wear:18,heat:7,cool:.9,dur:.5,range:450},
+  ac:{name:'Autocannon 30',kind:'shell',type:'kinetic',pen:75,penFar:45,dmg:4,wear:5,heat:1.2,cool:1.1,burst:3,gap:.09,speed:850,range:650,ammo:90},
+  mslR:{name:'Radar Missile',kind:'missile',guide:'radar',type:'heat',pen:120,dmg:10,wear:10,heat:4,cool:3.2,count:2,speed:130,range:800,ammo:12},
+  mslI:{name:'IR Missile',kind:'missile',guide:'ir',type:'heat',pen:100,dmg:9,wear:10,heat:4,cool:3.2,count:2,speed:120,range:600,ammo:12}
 };
 const RICO_COS=Math.cos(68*PI/180);   // tätä viistommat kineettiset osumat voivat kimmota
 const CRIT={base:.1,over:.3,reactorHp:3};   // kriittisen osuman todennäköisyys läpäisystä: base + over × ylijäämäläpäisy
 // Panssarityypin kerroin teholliseen paksuuteen (eff) ja kulumiseen (wear) vauriotyypeittäin
 const ARMOR_TYPES={
-  komposiitti:{eff:{kinetic:1,heat:1,energy:1},wear:{kinetic:1,heat:1,energy:1}},
-  reaktiivinen:{eff:{kinetic:.95,heat:1.8,energy:.9},wear:{kinetic:1.2,heat:3,energy:1}},  // solut kuluvat nopeasti HEATia vastaan
-  ablatiivinen:{eff:{kinetic:.85,heat:1,energy:1.7},wear:{kinetic:1.1,heat:1,energy:1.4}}
+  composite:{eff:{kinetic:1,heat:1,energy:1},wear:{kinetic:1,heat:1,energy:1}},
+  reactive:{eff:{kinetic:.95,heat:1.8,energy:.9},wear:{kinetic:1.2,heat:3,energy:1}},  // solut kuluvat nopeasti HEATia vastaan
+  ablative:{eff:{kinetic:.85,heat:1,energy:1.7},wear:{kinetic:1.1,heat:1,energy:1.4}}
 };
 // Panssari [edessä, takana, ylhäällä] mm keskiraskaalle rungolle, rungon kerroin skaalaa
 const ARMOR_BASE={hd:[60,30,20],ct:[100,35,25],lt:[80,30,20],rt:[80,30,20],la:[60,50,25],ra:[60,50,25],ll:[80,45,25],rl:[80,45,25]};
 const STRUCT_BASE={hd:15,ct:40,lt:30,rt:30,la:22,ra:22,ll:30,rl:30};
 const LOCS=Object.keys(ARMOR_BASE);
-const LOC_NAME={hd:'pää',ct:'keskitorso',lt:'vasen torso',rt:'oikea torso',la:'vasen käsi',ra:'oikea käsi',ll:'vasen jalka',rl:'oikea jalka'};
+const LOC_NAME={hd:'head',ct:'center torso',lt:'left torso',rt:'right torso',la:'left arm',ra:'right arm',ll:'left leg',rl:'right leg'};
 const TRANSFER={hd:'ct',lt:'ct',rt:'ct',la:'lt',ra:'rt',ll:'ct',rl:'ct',ct:'ct'};   // vaurio siirtyy tuhoutuneesta osasta
 const FIXED_COMPS={hd:['sensors'],ct:['reactor','gyro'],rt:['heatsink'],ll:['actuator'],rl:['actuator']};
-const COMP_NAME={sensors:'sensorit',reactor:'reaktori',gyro:'gyroskooppi',ecm:'ECM-lähetin',heatsink:'jäähdytin',actuator:'toimilaite',ammo:'ammusvarasto'};
+const COMP_NAME={sensors:'sensors',reactor:'reactor',gyro:'gyroscope',ecm:'ECM transmitter',heatsink:'heat sink',actuator:'actuator',ammo:'ammo bin'};
 const TYPES={
-  vartija:{mass:50,name:'Vartija',legs:'human',s:1,speed:17,turn:1.3,armor:1,struct:1,armorType:'komposiitti',rcs:1,radar:true,ecm:true,guns:[['laser','la'],['ac','ra'],['mslR','lt'],['mslI','rt']],range:260,acc:.75},
-  hukka:{mass:30,name:'Hukka',legs:'bird',s:.8,speed:24,turn:2,armor:.55,struct:.6,armorType:'komposiitti',rcs:.55,radar:false,ecm:false,guns:[['laser','la'],['laser','ra']],range:160,acc:.6},
-  karhu:{mass:55,name:'Karhu',legs:'human',s:1,speed:15,turn:1.2,armor:.9,struct:.9,armorType:'reaktiivinen',rcs:1,radar:true,ecm:false,guns:[['laser','la'],['ac','ra'],['mslR','lt']],range:260,acc:.6},
-  kuiskaaja:{mass:40,name:'Kuiskaaja',legs:'bird',s:.9,speed:19,turn:1.6,armor:.7,struct:.75,armorType:'ablatiivinen',rcs:.8,radar:true,ecm:true,ecmOn:true,guns:[['laser','la'],['mslR','rt']],range:320,acc:.6},
-  jatti:{mass:85,name:'Jätti',legs:'human',s:1.3,speed:10,turn:.8,armor:1.4,struct:1.5,armorType:'reaktiivinen',rcs:1.7,radar:true,ecm:false,guns:[['laser','la'],['ac','ra'],['mslI','lt'],['mslR','rt']],range:320,acc:.65}
+  vartija:{mass:50,name:'Warden',legs:'human',s:1,speed:17,turn:1.3,armor:1,struct:1,armorType:'composite',rcs:1,radar:true,ecm:true,guns:[['laser','la'],['ac','ra'],['mslR','lt'],['mslI','rt']],range:260,acc:.75},
+  hukka:{mass:30,name:'Wolf',legs:'bird',s:.8,speed:24,turn:2,armor:.55,struct:.6,armorType:'composite',rcs:.55,radar:false,ecm:false,guns:[['laser','la'],['laser','ra']],range:160,acc:.6},
+  karhu:{mass:55,name:'Bear',legs:'human',s:1,speed:15,turn:1.2,armor:.9,struct:.9,armorType:'reactive',rcs:1,radar:true,ecm:false,guns:[['laser','la'],['ac','ra'],['mslR','lt']],range:260,acc:.6},
+  kuiskaaja:{mass:40,name:'Whisper',legs:'bird',s:.9,speed:19,turn:1.6,armor:.7,struct:.75,armorType:'ablative',rcs:.8,radar:true,ecm:true,ecmOn:true,guns:[['laser','la'],['mslR','rt']],range:320,acc:.6},
+  jatti:{mass:85,name:'Giant',legs:'human',s:1.3,speed:10,turn:.8,armor:1.4,struct:1.5,armorType:'reactive',rcs:1.7,radar:true,ecm:false,guns:[['laser','la'],['ac','ra'],['mslI','lt'],['mslR','rt']],range:320,acc:.65}
 };
 // Sensorit: kantama metreinä signaalille 1. burn = läpäisyetäisyys häirintää vastaan, escort = suojahäirinnän säde
 // Pulssi-Doppler-tutka: kohde erottuu maavälkkeestä säteittäisen nopeutensa avulla.
@@ -132,7 +132,7 @@ const TYPES={
 //  gate = etäisyysportin puolileveys (m), beam = keilan puolikulma (rad): välke kilpailee kohteen kanssa vain samassa portissa ja keilassa,
 //  chaffMin = silpun teho kohteeseen, joka ei ole lovessa
 const SENS={clutter:.45,notch:3,notchOwn:.25,notchSoft:4,micro:.25,gate:60,beam:.02,chaffMin:.35,decoyDop:.7,radar:950,ir:520,vis:380,seis:350,esm:1400,burn:180,jam:.4,escort:70,link:250,lockT:1.4,tick:.2,ghost:25,max:1600,idVis:1.6,idRadar:2.6};
-const MODES={combat:{name:'TAISTELU',speed:1,cool:1,ir:1,snd:1},silent:{name:'HILJAINEN',speed:.4,cool:1.35,ir:.55,snd:.35},off:{name:'SAMMUTETTU',speed:0,cool:2.6,ir:.12,snd:0}};
+const MODES={combat:{name:'COMBAT',speed:1,cool:1,ir:1,snd:1},silent:{name:'SILENT',speed:.4,cool:1.35,ir:.55,snd:.35},off:{name:'SHUTDOWN',speed:0,cool:2.6,ir:.12,snd:0}};
 const COVER_CELL=40,COVER_N=Math.ceil(WORLD.size/COVER_CELL);   // metsän peittävyysruudukko
 // Katsesektori: passiiviset sensorit (näkö, IR) tarkastelevat kerrallaan yhtä sektoria (half = puolileveys). pattern = sektorien
 // järjestys rintamasuunnasta (×45°): joka toinen katse eteen. dwell = viipymä (s). Sektorin ulkopuolella herkkyys peri, liike lisää
@@ -151,7 +151,7 @@ const TRK={t:3,radBear:.05,radRange:.06,visBear:.02,visRange:.18,min:.004};
 // Tutka- ja lämpövaroitin (oma mittari). span = voimakkuuden log2-alue keskustasta reunaan, err0/errMin = suuntiman alku- ja
 // vähimmäisvirhe (rad), tTime = tarkentuminen ajan myötä (1/s), tMove = kolmiomittaus oman sivuttaisliikkeen myötä (per m/s),
 // lost = seurannan katoamisaika (s), irErr0/irMin/irFull = lämpöpalkin alkuleveys, havaintoraja ja täysi pituus, tick = päivitysväli (s)
-const RWR={span:4.5,err0:.45,errMin:.05,tTime:.1,tMove:.035,lost:4,irErr0:.6,irErrMin:.07,irMin:.2,irFull:2,tick:.2};
+const EWR={span:4.5,err0:.45,errMin:.05,tTime:.1,tMove:.035,lost:4,irErr0:.6,irErrMin:.07,irMin:.2,irFull:2,tick:.2};
 // Tutkan pyyhkäisy: keila (puolileveys beam, rad) kiertää täyttä ympyrää tai pyyhkii sektoria edestakaisin nopeudella rate (rad/s).
 // Kapeampi sektori = tiheämpi päivitys. Kohde saa tutkahavainnon vain keilan osuessa; välissä seuranta jatkuu muistista (coast).
 // Lukituksessa keila pysyy kohteessa (STT). side = sivukeilan vuoto, jonka vihollisen ESM kuulee vain läheltä. offStep = suunnan säätöaskel
@@ -167,21 +167,21 @@ const WING=[{name:'Kuikka',col:'#7dd3ff'},{name:'Ahma',col:'#ffd27d'},{name:'Rou
 const SLOTS=[[-34,-26],[34,-26],[0,-50]];
 // Vihollisen hälytystila: epäilymittari (0..1) täyttyy vihollisen parhaan havaintotason mukaan (rate[taso]/s) ja tyhjenee decay/s.
 // suspect = epäilyn kynnys, pace = partion nopeuskerroin, exfilT = poistumisalueella odotus (s), zoneR = alueen säde (m)
-const ALERT={names:['PARTIO','EPÄILY','HÄLYTYS'],cols:['#7dffd8','#ffcc33','#ff5a3d'],rate:[0,.05,.3,.5],decay:.03,suspect:.25,pace:.5,exfilT:3,zoneR:60};
+const ALERT={names:['PATROL','SUSPICIOUS','ALARM'],cols:['#7dffd8','#ffcc33','#ff5a3d'],rate:[0,.05,.3,.5],decay:.03,suspect:.25,pace:.5,exfilT:3,zoneR:60};
 // Tehtävät: groups = partiot (route = reittipisteet) ja vartioasemat (post), obj = tavoitteet (bonus = sivutavoite)
 const MISSIONS={
-  recon:{name:'Hiljainen silmä',kind:'Tiedustelu',start:[0,-470],exfil:[0,-500],alert:0,
+  recon:{name:'Silent Eye',kind:'Recon',start:[0,-470],exfil:[0,-500],alert:0,
     intro:'Command here. The enemy is moving new hardware north of the ridge. Identify at least four mechs and come home. You are not there to brawl.',
     groups:[{types:['hukka','hukka'],route:[[-300,-60],[260,-30],[320,200],[-260,170]]},
             {types:['karhu','kuiskaaja'],route:[[-360,320],[360,340]]},
             {types:['jatti','karhu'],post:[60,430]}],
-    obj:[{kind:'identify',need:4,text:'Tunnista 4 vihollisrobottia'},{kind:'exfil',text:'Palaa poistumisalueelle'},{kind:'undetected',bonus:true,text:'Älä laukaise hälytystä'}]},
-  defend:{name:'Laakson pito',kind:'Puolustus',start:[0,-60],exfil:[0,-500],alert:2,waves:WAVES,
+    obj:[{kind:'identify',need:4,text:'Identify 4 enemy mechs'},{kind:'exfil',text:'Return to the extraction zone'},{kind:'undetected',bonus:true,text:'Do not trigger the alarm'}]},
+  defend:{name:'Hold the Valley',kind:'Defense',start:[0,-60],exfil:[0,-500],alert:2,waves:WAVES,
     intro:'Welcome to Kaamos Ridge. The enemy is hunting you. Hold the valley, and stay invisible for as long as it pays.',
-    obj:[{kind:'waves',text:'Torju kaikki aallot'},{kind:'wingmen',bonus:true,text:'Kaikki siipimiehet hengissä'}]}
+    obj:[{kind:'waves',text:'Repel all waves'},{kind:'wingmen',bonus:true,text:'All wingmen survive'}]}
 };
-const OUTCOME={win:'Tehtävä onnistui',retreat:'Vetäydyttiin',lost:'Vartija romutettu'};   // muodostelmapaikat (sivu, taakse)
-const ORDERS={attack:'Hyökkää kohteeseeni',form:'Muodostelmaan',hold:'Pitäkää asema',free:'Vapaa tuli'};
+const OUTCOME={win:'Mission accomplished',retreat:'Withdrawn',lost:'Warden destroyed'};   // muodostelmapaikat (sivu, taakse)
+const ORDERS={attack:'Attack my target',form:'Form up',hold:'Hold position',free:'Weapons free'};
 // Radiolinjat englanniksi (puhutaan ääneen). Huumori kuuluu radioon
 const LINES={
   attack:['Copy, moving in!','Target sighted. Let\'s unbolt it.','Engaging! Somebody else can tidy up.'],
@@ -200,7 +200,7 @@ const LINES={
 // Radiopuhe (puhesynteesi): sävelkorkeus, tahti ja toivottu murre lähettäjittäin, jotta jokainen pilotti kuulostaa omaltaan.
 // queue = jonossa odottavien viestien enimmäismäärä, static = taustakohinan voimakkuus puheen aikana
 const VOICE={Kuikka:{pitch:1.35,rate:1.08,lang:['en-US','en-CA']},Ahma:{pitch:1.05,rate:1.22,lang:['en-AU','en-ZA','en-US']},
-  Routa:{pitch:.7,rate:.9,lang:['en-GB','en-IE']},KOMENTO:{pitch:.8,rate:.96,lang:['en-GB','en-US']}};
+  Routa:{pitch:.7,rate:.9,lang:['en-GB','en-IE']},COMMAND:{pitch:.8,rate:.96,lang:['en-GB','en-US']}};
 const RADIO={queue:2,static:.035,watchdog:9000};
 // Vihollisen äänet (E0–E2) jaetaan robotin tunnisteen mukaan; st = oma kohinataso (siepattu lähetys rätisee enemmän)
 Object.assign(VOICE,{E0:{pitch:.55,rate:.95,lang:['en-GB','en-IE'],st:.06},E1:{pitch:.8,rate:1.05,lang:['en-US','en-CA'],st:.06},E2:{pitch:1,rate:.9,lang:['en-IN','en-ZA','en-AU'],st:.06}});
@@ -428,7 +428,7 @@ function damageSparks(m,dt){
 }
 
 // ---------- Ääni (WebAudio, syntetisoitu) ----------
-let AC=null,master,noiseBuf,ambGain,radioGain=null,heatBeepT=0;
+let AC=null,master,noiseBuf,ambGain,radioGain=null;
 // Ääniparametri vaihdetaan vain tällä (ei suoria .value-asetuksia joka kehys)
 const radioStatic=(on,lvl)=>radioGain&&setAP(radioGain.gain,on?lvl||RADIO.static:0,.03);
 const setAP=(p,v,t=.08)=>{if(!AC)return;if(p._last===undefined||Math.abs(p._last-v)>1e-3){p._last=v;p.setTargetAtTime(v,AC.currentTime,t)}};
@@ -589,7 +589,7 @@ function compDestroyed(t,loc,c,src){
   if(c.k==='weapon')c.g.dead=true;
   else if(c.k==='ammo'&&c.g.ammo>0&&c.g.ammo<Infinity){ // ammusvaraston räjähdys
     const boom=10+c.g.ammo*(c.g.w.kind==='missile'?2.5:.15); c.g.ammo=0;
-    center(t,_a); explosion(_a,1); if(t===player)say('AJOTIETOKONE','Ammusvarasto räjähti!','#ff9b7d');
+    center(t,_a); explosion(_a,1); if(t===player)say('COMPUTER','Ammo bin exploded!','#ff9b7d');
     damageLoc(t,loc,boom,src); damageLoc(t,'ct',boom*.3,src);
   }
   else if(c.k==='reactor')kill(t,src);
@@ -610,8 +610,8 @@ function destroyLoc(t,loc,src){
   if(loc==='lt'||loc==='rt'){center(t,_a);explosion(_a,.9);removeFromHit(t.meshes[loc]);for(const me of t.meshes[loc])me.visible=false;destroyLoc(t,loc==='lt'?'la':'ra',src)}
   if(loc==='ll'||loc==='rl'){center(t,_a);_a.y-=6*t.T.s;explosion(_a,.7)}
   recalc(t);
-  if(t===player)say('AJOTIETOKONE',`${cap(LOC_NAME[loc])} tuhoutui.`,'#ff9b7d');
-  if(src===player)popup('TUHOTTU: '+LOC_NAME[loc],HC.warn);
+  if(t===player)say('COMPUTER',`${cap(LOC_NAME[loc])} destroyed.`,'#ff9b7d');
+  if(src===player)popup('DESTROYED: '+LOC_NAME[loc],HC.warn);
 }
 function kill(m,src){
   if(!m.alive)return;
@@ -620,10 +620,10 @@ function kill(m,src){
   m.root.traverse(o=>{if(o.isMesh&&o.material!==outlineMat)o.material=burntMat});
   m.torso.visible=true;
   if(src&&src!==m){src.kills++; if(src.team==='blue'&&src!==player&&rnd()<.8)radio(src,'kill')}
-  if(src===player){stats.kills++;popup('TUHOTTU',HC.warn)}
+  if(src===player){stats.kills++;popup('DESTROYED',HC.warn)}
   if(m.team==='blue'&&m!==player)radio(m,'dead');
   if(m.team==='red'){const o=mechs.find(x=>x.alive&&x.team==='red');if(o){o.talkT=-99;lastETalk=-99;enemyTalk(o,'lost',{t:m.call})}}
-  if(m===player){say('AJOTIETOKONE','Kriittinen vaurio. Heittoistuin laukaistu.','#ff9b7d');endT=3;outcome='lost'}
+  if(m===player){say('COMPUTER','Critical damage. Ejection seat fired.','#ff9b7d');endT=3;outcome='lost'}
 }
 function onAttacked(t,src){
   const ff=src.team===t.team;
@@ -661,7 +661,7 @@ function castRay(o,d,maxD,self,mechsToo=true){
 }
 
 // ---------- Aseet: säteet, ammukset, ohjukset ----------
-const RES_TXT={pen:['LÄPÄISY','#7dffd8'],rico:['KIMMOKE','#ffcc33'],nopen:['EI LÄPÄISE','#9fb3ad'],crit:['KRIITTINEN','#ff5a3d']};
+const RES_TXT={pen:['PENETRATION','#7dffd8'],rico:['RICOCHET','#ffcc33'],nopen:['NO PENETRATION','#9fb3ad'],crit:['CRITICAL','#ff5a3d']};
 const RES_RANK={nopen:1,rico:2,pen:3,crit:4};
 const activeBeams=[];
 function fireGun(m,g,aim,t){
@@ -687,7 +687,7 @@ function updateBeams(dt){
     _d.subVectors(_a,_o).normalize(); const h=castRay(_o,_d,g.w.range,m);
     _b.copy(_o).addScaledVector(_d,h.dist); showBeam(b.B,_o,_b,PAL[m.team].beam,.65+.35*Math.sin(gameT*70));
     if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,g.w,step/g.w.dur,m,h.dist); hitFx(h.point,h.normal,_d,r.res,g.w,step*20);
-      if(m===player){if(!b.res||RES_RANK[r.res]>RES_RANK[b.res])b.res=r.res;if(r.comp)popup('KRIITTINEN: '+r.comp,HC.bad)}}
+      if(m===player){if(!b.res||RES_RANK[r.res]>RES_RANK[b.res])b.res=r.res;if(r.comp)popup('CRITICAL: '+r.comp,HC.bad)}}
     else if(h.decoy)destroyDecoy(h.decoy,true);
     if(!h.mech&&h.dist<g.w.range-1){emit(_b.x,_b.y,_b.z,0,0,0,.1,1.4,.8,0xffffff,0xffa040,0,0);   // maa hehkuu ja pölisee
       if(rnd()<.4)emit(_b.x,_b.y,_b.z,rnd(-3,3),rnd(2,5),rnd(-3,3),1,1,4,0x8a7a60,0x6a5a48,-.3,1,.5)}
@@ -710,7 +710,7 @@ function updateShells(dt){
     if(h.dist<len){
       _b.copy(p).addScaledVector(_d,h.dist);
       if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,S.w,1,S.owner,S.dist+h.dist);
-        if(S.owner===player){stats.hits++;popup(...(r.comp?['KRIITTINEN: '+r.comp,HC.bad]:RES_TXT[r.res]))}
+        if(S.owner===player){stats.hits++;popup(...(r.comp?['CRITICAL: '+r.comp,HC.bad]:RES_TXT[r.res]))}
         hitFx(h.point,h.normal,_d,r.res,S.w,1);}
       else{if(h.decoy)destroyDecoy(h.decoy,true);for(let i=0;i<4;i++)emit(_b.x,_b.y,_b.z,rnd(-5,5),rnd(3,9),rnd(-5,5),.6,1.5,3,0x9a8a70,0x6a5a48,8,1,.6)}
       S.on=false;S.mesh.visible=false;continue;
@@ -766,7 +766,7 @@ function updateMissiles(dt){
     for(const t of mechs){if(!t.alive||t.team===M.owner.team)continue;center(t,_b);
       if(_b.distanceToSquared(p)<(4.2*t.T.s)**2){ // lähestymissytytin: osumakohta säteellä robotin keskustaa kohti
         _d.subVectors(_b,p).normalize(); const h=castRay(p,_d,12,M.owner);
-        if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,M.w,1,M.owner,M.dist);hitFx(h.point,h.normal,_d,r.res,M.w,1.6);if(M.owner===player){stats.hits++;popup(...(r.comp?['KRIITTINEN: '+r.comp,HC.bad]:RES_TXT[r.res]))}}
+        if(h.mech){const r=resolveHit(h.mech,h.mesh,h.point,h.normal,_d,M.w,1,M.owner,M.dist);hitFx(h.point,h.normal,_d,r.res,M.w,1.6);if(M.owner===player){stats.hits++;popup(...(r.comp?['CRITICAL: '+r.comp,HC.bad]:RES_TXT[r.res]))}}
         missileBlast(M,p);done=true;break}}
     if(done)continue;
     for(const d of decoys)if(d.alive&&d.team!==M.owner.team&&d.pos.distanceToSquared(p)<40){destroyDecoy(d,true);missileBlast(M,p);done=true;break}
@@ -789,7 +789,7 @@ function deployCM(m,kind){
     for(const M of missiles)if(M.on&&M.target===m&&M.guide==='ir'&&!M.decoy&&rnd()<CM.flareP){M.decoy=true;M.decoyPos.set(_a.x+rnd(-12,12),_a.y+rnd(4,10),_a.z+rnd(-12,12))}
   }
   sfx('cm',m===player?null:m.pos,.7);
-  if(m===player)popup(kind==='chaff'?'SILPPU':'SOIHDUT',HC.hud);
+  if(m===player)popup(kind==='chaff'?'CHAFF':'FLARES',HC.hud);
   return true;
 }
 const decoyGeo=new THREE.BoxGeometry(1.6,2.4,1.6),decoyMat=new THREE.MeshBasicMaterial({color:0xff3b2f});
@@ -802,7 +802,7 @@ function dropDecoy(m){
   const d={isDecoy:true,id:++idSeq,team:m.team,name:'Harhamajakka',pos:new THREE.Vector3(x,hAt(x,z),z),alive:true,life:CM.decoyT,
     sig:{radar:m.T.rcs*.9,ir:.55,vis:.3,snd:.5,em:0},mesh,lamp,T:{s:1}};
   mesh.userData={decoy:d}; hitList.push(mesh); decoys.push(d);
-  if(m===player)popup('HARHAMAJAKKA',HC.hud);
+  if(m===player)popup('DECOY',HC.hud);
 }
 function destroyDecoy(d,shot){
   if(!d.alive)return; d.alive=false; removeFromHit([d.mesh]); scene.remove(d.mesh);
@@ -871,7 +871,7 @@ function gazeAt(m){
 }
 const cue=(m,a,dur)=>{m.cueA=a;m.cueT=gameT+dur};
 function observe(m,tick){
-  const off=m.mode==='off'||m.restartT>0, now=gameT; center(m,_o); m.paints=false; m.pRadar=false;
+  const off=m.mode==='off'||m.restartT>0, now=gameT; center(m,_o); m.paints=false;
   const gz=gazeAt(m); let trk=0;
   if(m.cueT<now)for(const [t,r] of picture(m))if(t.team!==m.team&&t.alive&&r.lvl>=2){const o=m.know.get(t);if(!o||o.lvl<2){cue(m,Math.atan2(r.x-m.pos.x,r.z-m.pos.z),3);break}}
   for(const t of targets){
@@ -884,7 +884,7 @@ function observe(m,tick){
         if(radarActive(m)){
           if(sttOn(m)?m.lock.t===t:beamSwept(m,angTo(m.pos,t.pos),now-tick,now)){rrHit=true;dop=dopplerMotion(m,t,_d,_tp);
             rr=SENS.radar*m.sensMul*t.sig.radar*dop.motion*(d>SENS.burn&&jammed(t)?SENS.jam:1)/d;
-            if(t===player&&d<SENS.radar*1.5){m.pRadar=true;m.pRadarT=now;m.pMotion=dop.motion;m.pSky=dop.sky}}   // tutkavaroitin kuulee keilan
+            if(t===player&&d<SENS.radar*1.5){m.pRadarT=now;m.pMotion=dop.motion;m.pSky=dop.sky}}   // EWR kuulee keilan
           else if(rec&&now-rec.rrT<coastT(m)&&!sttOn(m))rr=rec.rrV;}                                              // pyyhkäisyjen välissä muistista
         // ESM: kohteen tutka kuuluu täysillä vain, kun sen keila pyyhkäisee tarkkailijan yli; muuten sivukeila
         const tRad=radarActive(t)?(beamSwept(t,angTo(t.pos,m.pos),now-tick,now)||(sttOn(t)&&t.lock.t===m)?1:RSCAN.side):0;
@@ -968,9 +968,9 @@ function updateMech(m,dt){
   if(!m.alive)return;
   const M=MODES[m.mode];
   m.heat=Math.max(0,m.heat+dt*((m.heatMul-1)*5-11*m.coolMul*M.cool));
-  if(m.heat>=100&&m.mode!=='off'){m.mode='off';m.overheat=true;m.restartT=0;if(m===player)say('AJOTIETOKONE','Ylikuumeneminen. Hätäsammutus.','#ff9b7d')}
-  if(m.overheat&&m.heat<45){m.overheat=false;m.restartT=RESTART;if(m===player)say('AJOTIETOKONE','Lämpö laskenut, käynnistys alkaa.','#7dffd8')}
-  if(m.restartT>0&&(m.restartT-=dt)<=0){m.restartT=0;m.mode='combat';if(m===player)say('AJOTIETOKONE','Järjestelmät käynnissä.','#7dffd8')}
+  if(m.heat>=100&&m.mode!=='off'){m.mode='off';m.overheat=true;m.restartT=0;if(m===player)say('COMPUTER','Overheat. Emergency shutdown.','#ff9b7d')}
+  if(m.overheat&&m.heat<45){m.overheat=false;m.restartT=RESTART;if(m===player)say('COMPUTER','Temperature down, restart sequence begins.','#7dffd8')}
+  if(m.restartT>0&&(m.restartT-=dt)<=0){m.restartT=0;m.mode='combat';if(m===player)say('COMPUTER','All systems online.','#7dffd8')}
   for(const g of m.guns){
     g.cd=Math.max(0,g.cd-dt);
     if(g.burst>0&&(g.burstT-=dt)<=0){
@@ -1138,7 +1138,7 @@ function playerUpdate(dt){
   const oc=!dead&&hoverMech&&hoverMech.alive&&!hoverMech.isDecoy&&!p.ided.has(hoverMech)&&h.dist<OPT.range?hoverMech:null;
   if(oc!==optOf){optOf=oc;optT=0}
   if(oc){optNeed=OPT.t*Math.max(1,h.dist/OPT.ref)/fogVis(h.dist);
-    if((optT+=dt)>=optNeed){p.ided.add(oc);optOf=null;optT=0;popup(`TUNNISTETTU: ${oc.name.toUpperCase()}`,HC.hud);sfx('beep')}}
+    if((optT+=dt)>=optNeed){p.ided.add(oc);optOf=null;optT=0;popup(`IDENTIFIED: ${oc.name.toUpperCase()}`,HC.hud);sfx('beep')}}
   // Ohjukset ohjautuvat vain, jos kohde on tähtäimen lähellä (25°)
   let tgt=null; if(p.target){tCenter(p.target,_a);_v.subVectors(_a,camera.position).normalize();if(_v.dot(_d)>.9)tgt=p.target}
   if(!dead)for(const g of p.guns){if(g.dead||g.cd>0||g.burst>0||g.ammo<=0)continue;
@@ -1160,45 +1160,45 @@ function updateThreats(dt){
 const PT={rad:new Map(),ir:new Map()}; let ptT=0;
 function ptUpdate(map,t,str,err0,errMin,dt,extra){
   let k=map.get(t); const p=player, b=angTo(p.pos,t.pos);
-  if(!k||gameT-k.seen>RWR.lost){k={u:rnd(-1,1),err:err0,str};map.set(t,k)}
+  if(!k||gameT-k.seen>EWR.lost){k={u:rnd(-1,1),err:err0,str};map.set(t,k)}
   const lat=Math.abs(Math.sin(p.yaw)*Math.cos(b)-Math.cos(p.yaw)*Math.sin(b))*Math.abs(p.speed);   // oma nopeus kohtisuoraan suuntimaa vastaan
-  k.err=Math.max(errMin,k.err*(1-dt*(RWR.tTime+RWR.tMove*lat)));
+  k.err=Math.max(errMin,k.err*(1-dt*(EWR.tTime+EWR.tMove*lat)));
   k.b=b+k.u*k.err; k.str=lerp(k.str,str*(1+rnd(-.15,.15)),.5); k.seen=gameT; Object.assign(k,extra);
 }
 function updatePassive(dt){
-  if((ptT-=dt)>0)return; const tk=RWR.tick-ptT; ptT=RWR.tick; const p=player;
+  if((ptT-=dt)>0)return; const tk=EWR.tick-ptT; ptT=EWR.tick; const p=player;
   const deaf=!p.alive||p.mode==='off'||p.restartT>0;
   for(const o of mechs){if(!o.alive||o.team===p.team||deaf)continue;
     const d=Math.max(1,o.pos.distanceTo(p.pos));
-    if(gameT-o.pRadarT<RWR.tick+.25&&radarActive(o))ptUpdate(PT.rad,o,SENS.radar*1.5*o.sensMul/d,RWR.err0,RWR.errMin,tk,{lock:isLocked(o)&&o.lock.t===p});
+    if(gameT-o.pRadarT<EWR.tick+.25&&radarActive(o))ptUpdate(PT.rad,o,SENS.radar*1.5*o.sensMul/d,EWR.err0,EWR.errMin,tk,{lock:isLocked(o)&&o.lock.t===p});
     const ir=SENS.ir*p.sensMul*o.sig.ir/d;
-    if(ir>=RWR.irMin&&d<SENS.max){center(p,_o);tCenter(o,_tp);_d.subVectors(_tp,_o).normalize();
-      if(castRay(_o,_d,d-3,p,false).dist>=d-3.5)ptUpdate(PT.ir,o,ir,RWR.irErr0,RWR.irErrMin,tk)}}
-  for(const M of [PT.rad,PT.ir])for(const [t,k] of M)if(!t.alive||gameT-k.seen>RWR.lost)M.delete(t);
+    if(ir>=EWR.irMin&&d<SENS.max){center(p,_o);tCenter(o,_tp);_d.subVectors(_tp,_o).normalize();
+      if(castRay(_o,_d,d-3,p,false).dist>=d-3.5)ptUpdate(PT.ir,o,ir,EWR.irErr0,EWR.irErrMin,tk)}}
+  for(const M of [PT.rad,PT.ir])for(const [t,k] of M)if(!t.alive||gameT-k.seen>EWR.lost)M.delete(t);
 }
 function playerHurt(src,res,loc,comp,frac){
   const hard=res==='pen'||res==='crit';
   shake=Math.min(1.2,shake+(hard?.5:.15)*Math.max(frac,.3));
   if(frac>=.99||rnd()<frac*3)sfx('hit',null,hard?.7:.35);
   if(src){hurtDir=angDiff(player.yaw+player.twist,angTo(player.pos,src.pos));hurtT=1}
-  if(comp)say('AJOTIETOKONE',`Kriittinen osuma, ${LOC_NAME[loc]}: ${comp}.`,'#ff9b7d');
+  if(comp)say('COMPUTER',`Critical hit, ${LOC_NAME[loc]}: ${comp}.`,'#ff9b7d');
 }
 function pickTarget(){ // valinta oman tilannekuvan kohteista: vain se, mistä on tietoa
   camera.getWorldDirection(_d); let best=null,bs=-9;
   for(const [t,r] of picture(player)){if(!t.alive||r.fake||r.lvl<1)continue;
     _v.set(r.x-camera.position.x,hAt(r.x,r.z)+12-camera.position.y,r.z-camera.position.z);const d=_v.length();if(d>1400)continue;
     const sc=_v.normalize().dot(_d)-d/4000;if(sc>bs){bs=sc;best=t}}
-  if(best){player.target=best;sfx('beep')}else popup('EI KOHTEITA',HC.dim);
+  if(best){player.target=best;sfx('beep')}else popup('NO TARGETS',HC.dim);
 }
 function cycleMode(){
   const p=player; if(p.overheat||p.restartT>0)return;
   if(p.mode==='combat')p.mode='silent'; else if(p.mode==='silent'){p.mode='off';p.ecmOn=false} else p.restartT=RESTART;
-  popup(p.restartT>0?'KÄYNNISTYS':MODES[p.mode].name,HC.warn);
+  popup(p.restartT>0?'RESTARTING':MODES[p.mode].name,HC.warn);
 }
 const wingmen=()=>mechs.filter(m=>m.team==='blue'&&m!==player&&m.alive);
 function command(order){
   const alive=wingmen(); if(!alive.length)return;
-  if(order==='attack'){if(!player.target||!player.target.alive){say('AJOTIETOKONE','Valitse ensin kohde (R).','#ff9b7d');return}orderTarget=player.target}
+  if(order==='attack'){if(!player.target||!player.target.alive){say('COMPUTER','Select a target first (R).','#ff9b7d');return}orderTarget=player.target}
   for(const m of alive){m.ai.order=order;m.ai.t=0;m.ai.hold=m.pos.clone();if(order==='attack')m.target=orderTarget}
   radio(alive[(Math.random()*alive.length)|0],order); curOrder=order;
 }
@@ -1223,7 +1223,7 @@ function pickVoices(){
 if(TTS){pickVoices();TTS.addEventListener&&TTS.addEventListener('voiceschanged',pickVoices)}
 function speak(who,text){
   if(!TTS||!ttsOn||!VOICE[who])return;
-  if(ttsQ.length>=RADIO.queue){const i=ttsQ.findIndex(q=>q.who!=='KOMENTO');ttsQ.splice(i<0?0:i,1)}
+  if(ttsQ.length>=RADIO.queue){const i=ttsQ.findIndex(q=>q.who!=='COMMAND');ttsQ.splice(i<0?0:i,1)}
   ttsQ.push({who,text:text.replace(/…/g,', ')});
   if(!ttsBusy||performance.now()-ttsBusy>RADIO.watchdog)nextSpeech();   // vahtikoira: jumiutunut puhe ei estä jonoa
 }
@@ -1248,10 +1248,10 @@ function enemyTalk(m,kind,v){
   const d=p.pos.distanceTo(m.pos); if(d>ECHAT.range)return;
   const cl=d<ECHAT.clear?1:1-(d-ECHAT.clear)/(ECHAT.range-ECHAT.clear);
   if(cl<1)text=text.split(' ').map(w=>rnd()<(1-cl)*.7?'…':w).join(' ').replace(/…( …)+/g,'…');
-  say(`SIEPPAUS · ${m.call}`,text,ECHAT.col,'E'+(m.id%3));
+  say(`INTERCEPT · ${m.call}`,text,ECHAT.col,'E'+(m.id%3));
   const r=p.know.get(m),a=angTo(p.pos,m.pos);
   if(!r||r.lvl<1){p.know.set(m,{t:m,lvl:1,x:p.pos.x+Math.sin(a)*450,z:p.pos.z+Math.cos(a)*450,err:300,time:gameT,fake:false,esm:true,bear:a,ox:p.pos.x,oz:p.pos.z,los:false,rr:0,ir:0,em:0,see:0,idp:0,holdT:gameT+ECHAT.hold});
-    popup('SIEPATTU: SUUNTIMA',ECHAT.col)}
+    popup('INTERCEPT: BEARING',ECHAT.col)}
 }
 const bearEN=(m,x,z)=>compassEN(Math.atan2(x-m.pos.x,z-m.pos.z));
 function popup(txt,col){const l=popups[popups.length-1];if(l&&l.txt===txt&&l.t>1.05)return;popups.push({txt,col,t:1.2});if(popups.length>4)popups.shift()}
@@ -1278,22 +1278,22 @@ function newGame(key){
   wave=-1;waveT=5;waveCleared=false;endT=0;hintLock=false;curOrder='free';wingSilent=false;gameT=0;intelT=0;msgs.length=0;popups.length=0;
   objs=mission.obj.map(o=>({...o,done:false,failed:false,n:0})); alert=mission.alert; sus=alert>=2?1:0; outcome=''; exfilT=0; leftZone=false;
   const [px,pz]=mission.start;
-  player=makeMech('vartija','blue',px,pz,0,'Sinä','#7dffd8'); player.dmgMul=1; player.acc=1; player.torso.visible=false;
+  player=makeMech('vartija','blue',px,pz,0,'You','#7dffd8'); player.dmgMul=1; player.acc=1; player.torso.visible=false;
   WING.forEach((w,i)=>{const [sx,sz]=SLOTS[i];const m=makeMech('vartija','blue',px+sx,pz+sz,0,w.name,w.col);m.acc=.7;m.wingEcm=!!w.ecm;m.ecmOn=!!w.ecm});
   (mission.groups||[]).forEach((g,gi)=>{const p0=g.post||g.route[0];
     g.types.forEach((k,i)=>{const off=[(i-(g.types.length-1)/2)*30,-i*20],x=p0[0]+off[0],z=p0[1]+off[1];
       const m=makeMech(k,'red',x,z,rnd(TAU),TYPES[k].name,'#ff7a5c');m.ai.off=off;m.ai.route=g.route||null;m.ai.post=g.post?[x,z]:null;m.ai.ri=g.route?1%g.route.length:0;m.call=`${CALLS[gi%CALLS.length]} ${i+1}`;m.lead=i===0})});
   const [ex,ez]=mission.exfil; zoneMesh.position.set(ex,hAt(ex,ez)+20,ez);
   banner=`${mission.kind}: ${mission.name}`;bannerT=3;
-  say('KOMENTO',mission.intro,'#f0b429');
+  say('COMMAND',mission.intro,'#f0b429');
   setTimeout(()=>state==='play'&&say('Routa','Jammer is on. Stay close and their radars see nothing but snow.',WING[2].col),3000);
 }
 function spawnWave(i){
   let x=0,z=0,n=0;for(const m of mechs)if(m.alive&&m.team==='blue'){x+=m.pos.x;z+=m.pos.z;n++}x/=n||1;z/=n||1;
   const a=rnd(TAU),cx=clamp(x+Math.sin(a)*650,-520,520),cz=clamp(z+Math.cos(a)*650,-520,520);
   WAVES[i].forEach((k,j)=>{const px=cx+rnd(-60,60),pz=cz+rnd(-60,60),m=makeMech(k,'red',px,pz,angTo({x:px,z:pz},{x,z}),TYPES[k].name,'#ff7a5c');m.call=`${CALLS[i%CALLS.length]} ${j+1}`;m.lead=j===0});
-  banner=`Aalto ${i+1}/${WAVES.length}`;bannerT=3;intelT=0;
-  say('KOMENTO',`Intel: ${WAVES[i].length} hostiles approaching from the ${compassEN(a)}.`,'#f0b429');
+  banner=`Wave ${i+1}/${WAVES.length}`;bannerT=3;intelT=0;
+  say('COMMAND',`Intel: ${WAVES[i].length} hostiles approaching from the ${compassEN(a)}.`,'#f0b429');
 }
 const compassEN=a=>['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round((((-a*180/PI)%360+360)%360)/45)%8];
 function setAlert(a){
@@ -1302,8 +1302,8 @@ function setAlert(a){
   let who=null,wr=null;for(const m of mechs)if(m.alive&&m.team==='red')for(const [t,r] of m.know)if(t.team==='blue'&&t.alive&&(!wr||r.lvl>wr.lvl)){who=m;wr=r}
   if(who&&up){who.talkT=-99;lastETalk=-99;enemyTalk(who,a===2?'alarm':'suspect',{b:bearEN(who,wr.x,wr.z)})}
   if(a===2){sus=1;for(const m of mechs)if(m.alive&&m.team==='red'){m.radarOn=m.T.radar;m.ai.wp=null}intelT=0;
-    say('KOMENTO','They have raised the alarm! They know you are out there. Consider pulling back.','#f0b429')}
-  else if(a===1&&up)say('AJOTIETOKONE','Vihollisen viestiliikenne vilkastuu. Se epäilee jotain.','#ff9b7d');
+    say('COMMAND','They have raised the alarm! They know you are out there. Consider pulling back.','#f0b429')}
+  else if(a===1&&up)say('COMPUTER','Enemy radio traffic is picking up. They suspect something.','#ff9b7d');
 }
 // Epäily täyttyy vihollisen parhaan havaintotason mukaan; hälytys lukittuu, kun mittari on täynnä
 function updateAlert(dt){
@@ -1317,14 +1317,14 @@ function updateObjectives(dt){
   for(const o of objs){if(o.done||o.failed)continue;
     if(o.kind==='identify'){for(const src of [PIC.blue,player.know])for(const [t,r] of src)if(r.lvl>=3&&t.team==='red'&&!t.isDecoy)idSet.add(t);
       for(const t of player.ided)if(t.team==='red')idSet.add(t);
-      if(idSet.size!==o.n){o.n=idSet.size;popup(`TUNNISTETTU ${o.n}/${o.need}`,HC.hud)}
-      if(o.n>=o.need){o.done=true;say('KOMENTO','That is enough, pictures received. Head for the extraction zone.','#f0b429')}}
+      if(idSet.size!==o.n){o.n=idSet.size;popup(`IDENTIFIED ${o.n}/${o.need}`,HC.hud)}
+      if(o.n>=o.need){o.done=true;say('COMMAND','That is enough, pictures received. Head for the extraction zone.','#f0b429')}}
     else if(o.kind==='undetected'&&alert>=2)o.failed=true;
     else if(o.kind==='wingmen'&&wingmen().length<3)o.failed=true;}
   // Poistuminen: alueelle palaaminen päättää tehtävän; kesken jääneenä se on vetäytyminen
   const [ex,ez]=mission.exfil,dz=Math.hypot(player.pos.x-ex,player.pos.z-ez);
   if(dz>ALERT.zoneR*2)leftZone=true;
-  if(leftZone&&dz<ALERT.zoneR&&endT<=0){exfilT+=dt;banner=`Poistutaan ${Math.max(0,ALERT.exfilT-exfilT).toFixed(1)} s`;bannerT=.3;
+  if(leftZone&&dz<ALERT.zoneR&&endT<=0){exfilT+=dt;banner=`Extracting ${Math.max(0,ALERT.exfilT-exfilT).toFixed(1)} s`;bannerT=.3;
     if(exfilT>=ALERT.exfilT){const ok=primaryDone();for(const o of objs)if(o.kind==='exfil'&&ok)o.done=true;outcome=ok?'win':'retreat';finish(outcome)}}
   else exfilT=0;
 }
@@ -1338,7 +1338,7 @@ function updateGame(dt){
         if(wave>=0){
           if(wave===WAVES.length-1){for(const o of objs)if(o.kind==='waves')o.done=true;outcome='win';endT=2.5;return}
           for(const m of mechs)if(m.team==='blue'&&m.alive)for(const k of LOCS){const L=m.locs[k];if(!L.dead){L.hp=Math.min(L.max,L.hp+L.max*.3);L.integ=L.integ.map(v=>Math.min(1,v+.3))}}
-          say('KOMENTO','Wave repelled. Field repairs complete, structure and armor up thirty percent.','#f0b429'); waveT=8;
+          say('COMMAND','Wave repelled. Field repairs complete, structure and armor up thirty percent.','#f0b429'); waveT=8;
         }
       }
       if((waveT-=dt)<=0){wave++;waveCleared=false;spawnWave(wave)}
@@ -1354,11 +1354,11 @@ function finish(res){
   const wing=wingmen().length, won=res==='win';
   for(const o of objs)if(o.bonus&&!o.failed&&won)o.done=true;
   $('endTitle').textContent=`${OUTCOME[res]}`;
-  const li=o=>`<li class="${o.done?'ok':o.bonus&&!o.failed&&!won?'bn':'no'}">${o.done?'✓':'✗'} ${o.text}${o.kind==='identify'?` (${o.n}/${o.need})`:''}${o.bonus?' · sivutavoite':''}</li>`;
+  const li=o=>`<li class="${o.done?'ok':o.bonus&&!o.failed&&!won?'bn':'no'}">${o.done?'✓':'✗'} ${o.text}${o.kind==='identify'?` (${o.n}/${o.need})`:''}${o.bonus?' · bonus':''}</li>`;
   $('stats').innerHTML=`<div style="color:#b9b2a5">${mission.kind}: ${mission.name}</div><ul class="obj">${objs.map(li).join('')}</ul>`+
-    `Vihollisen tila lopussa: <b style="color:${ALERT.cols[alert]}">${ALERT.names[alert]}</b><br>Tuhottuja vihollisia: <b>${stats.kills}</b> · Osumatarkkuus: <b>${stats.shots?Math.round(stats.hits/stats.shots*100):0} %</b><br>`+
-    `Siipimiehiä jäljellä: <b>${wing}/3</b> · Oma rakenne: <b>${player.alive?structPct(player):0} %</b><br>Aika: <b>${Math.floor(gameT/60)}:${String(Math.floor(gameT%60)).padStart(2,'0')}</b><br>`+
-    `<span style="color:#8e877b">${won?(wing===3&&objs.every(o=>o.done)?'Kaikki kotiin saunaan. Täydellinen.':wing<3?'Voitto, mutta joku maksaa korjauslaskun.':'Tehty, mutta vihollinen tietää nyt, että kävimme kylässä.'):res==='retreat'?'Elävä pelkuri korjaa robottinsa huomenna.':'Heittoistuin toimi. Se on jotain.'}</span>`;
+    `Enemy status at end: <b style="color:${ALERT.cols[alert]}">${ALERT.names[alert]}</b><br>Kills: <b>${stats.kills}</b> · Accuracy: <b>${stats.shots?Math.round(stats.hits/stats.shots*100):0} %</b><br>`+
+    `Wingmen left: <b>${wing}/3</b> · Own structure: <b>${player.alive?structPct(player):0} %</b><br>Time: <b>${Math.floor(gameT/60)}:${String(Math.floor(gameT%60)).padStart(2,'0')}</b><br>`+
+    `<span style="color:#8e877b">${won?(wing===3&&objs.every(o=>o.done)?'Everyone home for sauna. Flawless.':wing<3?'A win, but someone is paying the repair bill.':'Done, but now they know we came to visit.'):res==='retreat'?'A living coward repairs his mech tomorrow.':'The ejection seat worked. That is something.'}</span>`;
   $('end').hidden=false;
 }
 
@@ -1402,13 +1402,13 @@ function buildFrame(){ // ohjaamon kehys piirretään vain koon muuttuessa
   c.beginPath();c.moveTo(0,H);c.lineTo(0,top+22);c.lineTo(pw*1.8,top);c.lineTo(W-pw*1.8,top);c.lineTo(W,top+22);c.lineTo(W,H);c.fill();
   c.save();c.beginPath();c.rect(pw*1.8,top,W-pw*3.6,6);c.clip();for(let x=pw*1.8-20;x<W;x+=18){c.fillStyle='#f0b429';c.beginPath();c.moveTo(x,top+6);c.lineTo(x+9,top);c.lineTo(x+18,top);c.lineTo(x+9,top+6);c.fill()}c.restore();
   const r=Math.min(dashH*.38,W*.1), rw=r*.82, PW=clamp((W-2*r-2*rw-16)/2-pw*2-40,150,340);
-  LY.radar={x:W/2-rw-8,y:top+dashH*.5+4,r}; LY.rwr={x:W/2+r+8,y:top+dashH*.5+4,r:rw};
-  LY.left={x:LY.radar.x-r-22-PW,y:top+18,w:PW,h:dashH-30}; LY.right={x:LY.rwr.x+rw+22,y:top+18,w:PW,h:dashH-30}; LY.top=tb; LY.pw=pw;
+  LY.radar={x:W/2-rw-8,y:top+dashH*.5+4,r}; LY.ewr={x:W/2+r+8,y:top+dashH*.5+4,r:rw};
+  LY.left={x:LY.radar.x-r-22-PW,y:top+18,w:PW,h:dashH-30}; LY.right={x:LY.ewr.x+rw+22,y:top+18,w:PW,h:dashH-30}; LY.top=tb; LY.pw=pw;
   panel(c,LY.left.x,LY.left.y,LY.left.w,LY.left.h); panel(c,LY.right.x,LY.right.y,LY.right.w,LY.right.h);
   c.fillStyle='#0b1512';c.strokeStyle='#4a545e';c.lineWidth=3;c.beginPath();c.arc(LY.radar.x,LY.radar.y,r+4,0,TAU);c.fill();c.stroke();
   c.strokeStyle='#1d3d33';c.lineWidth=1;for(const k of [.33,.66,1]){c.beginPath();c.arc(LY.radar.x,LY.radar.y,r*k,0,TAU);c.stroke()}
   // Varoittimen runko: renkaat ja 30° jaot (kiinteä, piirretään kerran)
-  const V=LY.rwr;c.fillStyle='#120d0b';c.strokeStyle='#4a545e';c.lineWidth=3;c.beginPath();c.arc(V.x,V.y,V.r+4,0,TAU);c.fill();c.stroke();
+  const V=LY.ewr;c.fillStyle='#120d0b';c.strokeStyle='#4a545e';c.lineWidth=3;c.beginPath();c.arc(V.x,V.y,V.r+4,0,TAU);c.fill();c.stroke();
   c.strokeStyle='#3d2a1d';c.lineWidth=1;for(const k of [.33,.66,1]){c.beginPath();c.arc(V.x,V.y,V.r*k,0,TAU);c.stroke()}
   for(let i=0;i<12;i++){const a=i*PI/6;c.beginPath();c.moveTo(V.x+Math.sin(a)*V.r*.9,V.y-Math.cos(a)*V.r*.9);c.lineTo(V.x+Math.sin(a)*V.r,V.y-Math.cos(a)*V.r);c.stroke()}
   c.beginPath();c.moveTo(V.x-5,V.y);c.lineTo(V.x+5,V.y);c.moveTo(V.x,V.y-5);c.lineTo(V.x,V.y+5);c.stroke();
@@ -1446,23 +1446,23 @@ function drawHUD(dt){
       const s=project(_a);if(!s)continue;const d=_a.distanceTo(camera.position),sz=clamp(2600/d*t.T.s,10,90);
       if(isT){const lk=isLocked(p)&&p.lock.t===t;c.strokeStyle=lk?HC.bad:HC.warn;c.lineWidth=2;brackets(c,s.x,s.y,sz);
         if(p.lock.t===t&&!lk){c.beginPath();c.arc(s.x,s.y,sz+8,-PI/2,-PI/2+TAU*p.lock.time/SENS.lockT);c.stroke()}
-        c.fillStyle=c.strokeStyle;c.fillText(`${r.lvl>=3?t.name:'Tunnistamaton'} ${Math.round(d)} m${lk?' · LUKITTU':''}`,s.x,s.y-sz-8)}
+        c.fillStyle=c.strokeStyle;c.fillText(`${r.lvl>=3?t.name:'Unidentified'} ${Math.round(d)} m${lk?' · LOCKED':''}`,s.x,s.y-sz-8)}
       else{c.strokeStyle=HC.bad;c.lineWidth=1.5;diamond(c,s.x,s.y-sz-8,6);r.lvl>=3?(c.fillStyle=HC.bad,c.fill()):c.stroke()}}
     else{_a.set(r.x,hAt(r.x,r.z)+10,r.z);const s=project(_a);if(!s||r.esm&&r.err>200&&!isT)continue;
       c.strokeStyle=r.lvl===1?HC.warn:HC.ghost;c.setLineDash([4,3]);c.lineWidth=1.5;diamond(c,s.x,s.y,9);c.stroke();c.setLineDash([]);
-      c.fillStyle=c.strokeStyle;c.fillText(isT?(r.lvl===1?'Kontakti ?':'Kadotettu ?'):'?',s.x,s.y-14)}}
+      c.fillStyle=c.strokeStyle;c.fillText(isT?(r.lvl===1?'Contact ?':'Lost ?'):'?',s.x,s.y-14)}}
   for(const m of mechs){if(m.team!=='blue'||m===p||!m.alive)continue;center(m,_a);const s=project(_a);if(!s)continue;const sz=clamp(2600/_a.distanceTo(camera.position),10,90);
     c.fillStyle=m.col;c.beginPath();c.moveTo(s.x,s.y-sz-4);c.lineTo(s.x-5,s.y-sz-12);c.lineTo(s.x+5,s.y-sz-12);c.fill()}
   if(wire)drawDebug(c);
   // Poistumisalue: merkki aina, kun pelaaja on lähtenyt alueelta
   if(leftZone){_a.copy(zoneMesh.position);_a.y+=40;const s=project(_a);if(s){const d=Math.hypot(player.pos.x-_a.x,player.pos.z-_a.z),ok=primaryDone();
-    c.strokeStyle=c.fillStyle=ok?HC.hud:HC.dim;c.lineWidth=2;diamond(c,s.x,s.y,8);c.stroke();c.fillText(`${ok?'POISTUMINEN':'vetäytyminen'} ${Math.round(d)} m`,s.x,s.y-14)}}
+    c.strokeStyle=c.fillStyle=ok?HC.hud:HC.dim;c.lineWidth=2;diamond(c,s.x,s.y,8);c.stroke();c.fillText(`${ok?'EXTRACTION':'withdraw'} ${Math.round(d)} m`,s.x,s.y-14)}}
   // Tähtäin ja suuntavaroittimet
   const rc=hoverMech?HC.bad:HC.hud; c.strokeStyle=rc;c.lineWidth=2;c.beginPath();c.arc(cx,cy,14,0,TAU);c.stroke();
   c.beginPath();for(const [a,b] of [[0,-1],[0,1],[-1,0],[1,0]]){c.moveTo(cx+a*20,cy+b*20);c.lineTo(cx+a*30,cy+b*30)}c.stroke();
   c.fillStyle=rc;c.fillRect(cx-1.5,cy-1.5,3,3);
   if(optOf&&optT>.15){c.strokeStyle=HC.hud;c.lineWidth=3;c.beginPath();c.arc(cx,cy,22,-PI/2,-PI/2+TAU*optT/optNeed);c.stroke();
-    c.font=FONT(11);c.textAlign='center';c.fillStyle=HC.hud;c.fillText('OPTINEN TUNNISTUS',cx,cy-30)}
+    c.font=FONT(11);c.textAlign='center';c.fillStyle=HC.hud;c.fillText('OPTICAL ID',cx,cy-30)}
   if(hurtT>0){c.strokeStyle=`rgba(255,70,40,${hurtT})`;c.lineWidth=6;const a=-hurtDir-PI/2;c.beginPath();c.arc(cx,cy,110,a-.35,a+.35);c.stroke()}
   c.strokeStyle=HC.dim;c.lineWidth=2;c.beginPath();c.arc(cx,cy+70,18,PI*1.15,PI*1.85);c.stroke();
   c.strokeStyle=HC.hud;c.beginPath();c.moveTo(cx,cy+70);const la=-PI/2+p.twist;c.lineTo(cx+Math.cos(la)*22,cy+70+Math.sin(la)*22);c.stroke();
@@ -1475,35 +1475,35 @@ function drawHUD(dt){
   c.font=FONT(12);c.textAlign='center';c.fillStyle=HC.hud;c.strokeStyle=HC.hud;c.lineWidth=1;
   for(let dg=Math.ceil((hd-45)/15)*15;dg<=hd+45;dg+=15){const x=cx+(dg-hd)/45*cw/2,n=((dg%360)+360)%360;
     c.beginPath();c.moveTo(x,ty);c.lineTo(x,ty+(n%45?5:9));c.stroke();
-    if(n%45===0)c.fillText(['P','KO','I','KA','E','LO','L','LU'][n/45],x,ty+22)}
+    if(n%45===0)c.fillText(['N','NE','E','SE','S','SW','W','NW'][n/45],x,ty+22)}
   c.fillText(String(Math.round(hd)).padStart(3,'0'),cx,ty+38);
   // Varoitukset
   const warns=[];
-  if(TH.msl.length&&blink)warns.push(['OHJUS!',HC.bad]);
-  if(TH.lock)warns.push(['LUKITUS',blink?HC.bad:'#a33']);
-  else if(TH.detect)warns.push(['TUTKA KATSOO',HC.warn]);
-  else if(TH.paint.length)warns.push(['tutka etsii',HC.dim]);
-  if(TH.paint.length&&TH.sky)warns.push(['SILUETTI TAIVASTA VASTEN',HC.warn]);
-  else if(TH.notch)warns.push(['Doppler-lovessa',HC.hud]);
-  if(!p.linkOk&&!dead)warns.push(['DATALINKKI HÄIRITTY',HC.warn]);
-  if(p.overheat)warns.push(['YLIKUUMENEMINEN – jäähdytys',HC.bad]);
-  else if(p.restartT>0)warns.push([`KÄYNNISTYS ${p.restartT.toFixed(1)} s`,HC.warn]);
-  else if(p.mode==='off')warns.push(['SAMMUTETTU – Z käynnistää',HC.warn]);
-  else if(p.heat>80&&blink)warns.push(['LÄMPÖ KRIITTINEN',HC.bad]);
+  if(TH.msl.length&&blink)warns.push(['MISSILE!',HC.bad]);
+  if(TH.lock)warns.push(['LOCK',blink?HC.bad:'#a33']);
+  else if(TH.detect)warns.push(['RADAR TRACKING',HC.warn]);
+  else if(TH.paint.length)warns.push(['radar searching',HC.dim]);
+  if(TH.paint.length&&TH.sky)warns.push(['SKYLINED',HC.warn]);
+  else if(TH.notch)warns.push(['in Doppler notch',HC.hud]);
+  if(!p.linkOk&&!dead)warns.push(['DATALINK JAMMED',HC.warn]);
+  if(p.overheat)warns.push(['OVERHEAT – cooling',HC.bad]);
+  else if(p.restartT>0)warns.push([`RESTART ${p.restartT.toFixed(1)} s`,HC.warn]);
+  else if(p.mode==='off')warns.push(['SHUT DOWN – Z restarts',HC.warn]);
+  else if(p.heat>80&&blink)warns.push(['HEAT CRITICAL',HC.bad]);
   c.font=FONT(18);warns.forEach(([t,col],i)=>{c.fillStyle=col;c.fillText(t,cx,ty+66+i*22)});
   drawRadar(c,p,fy,pic,dead);
-  drawRWR(c,p,fy,blink);
+  drawEWR(c,p,fy,blink);
   drawLeftPanel(c,p);
   drawRightPanel(c,p);
   // Siipimiehet (vasen yläkulma)
   c.textAlign='left';c.font=FONT(13);let y=LY.top+30;const x0=clamp(W*.11,60,140);
-  c.fillStyle=HC.warn;c.fillText(`Käsky: ${ORDERS[curOrder]}${wingSilent?' · hiljaisuus':''}`,x0,y);y+=8;
+  c.fillStyle=HC.warn;c.fillText(`Order: ${ORDERS[curOrder]}${wingSilent?' · silence':''}`,x0,y);y+=8;
   for(const m of mechs){if(m.team!=='blue'||m===p)continue;y+=22;c.fillStyle=m.alive?m.col:'#666';c.fillText(m.name,x0,y);
-    if(m.alive){mechDiagram(c,m,x0+92,y-14,.5);c.fillStyle=HC.ink;c.font=FONT(11);c.fillText((m.target?'taistelee':m.ai.inv?'etsii':'valmiina')+(m.ecmOn?' · ECM':'')+(m.linkOk?'':' · ei linkkiä'),x0+108,y);c.font=FONT(13)}
-    else c.fillText('  tuhottu',x0+50,y)}
-  c.font=FONT(11);c.fillStyle=HC.dim;c.fillText('1 hyökkää · 2 muodostelma · 3 asema · 4 vapaa · 5 hiljaisuus',x0,y+22);
+    if(m.alive){mechDiagram(c,m,x0+92,y-14,.5);c.fillStyle=HC.ink;c.font=FONT(11);c.fillText((m.target?'engaging':m.ai.inv?'searching':'ready')+(m.ecmOn?' · ECM':'')+(m.linkOk?'':' · no link'),x0+108,y);c.font=FONT(13)}
+    else c.fillText('  destroyed',x0+50,y)}
+  c.font=FONT(11);c.fillStyle=HC.dim;c.fillText('1 attack · 2 form up · 3 hold · 4 free · 5 silence',x0,y+22);
   // Vihollisen tila ja tavoitteet
-  y+=50;c.font=FONT(13);c.fillStyle=ALERT.cols[alert];c.fillText(`Vihollinen: ${ALERT.names[alert]}`,x0,y);
+  y+=50;c.font=FONT(13);c.fillStyle=ALERT.cols[alert];c.fillText(`Enemy: ${ALERT.names[alert]}`,x0,y);
   if(alert<2){c.strokeStyle=HC.dim;c.strokeRect(x0+150,y-10,80,8);c.fillRect(x0+150,y-10,80*sus,8)}
   for(const o of objs){y+=19;c.fillStyle=o.done?HC.hud:o.failed?HC.bad:o.bonus?HC.dim:HC.ink;
     c.fillText(`${o.done?'✓':o.failed?'✗':'○'} ${o.text}${o.kind==='identify'?` ${o.n}/${o.need}`:''}`,x0,y)}
@@ -1511,10 +1511,10 @@ function drawHUD(dt){
   const t=p.target,tr=t&&pic.get(t);
   if(t&&t.alive){const xr=W-LY.pw*1.9-230;c.font=FONT(14);
     const lvl=tr?tr.lvl:0;c.fillStyle=lvl>=2?HC.warn:HC.ghost;
-    c.fillText(lvl>=3?`${t.name} (${t.T.armorType||''})`:lvl===2?'Tunnistamaton robotti':lvl===1?'Kontakti':'Kadotettu',xr,LY.top+30);
+    c.fillText(lvl>=3?`${t.name} (${t.T.armorType||''})`:lvl===2?'Unidentified mech':lvl===1?'Contact':'Lost',xr,LY.top+30);
     c.font=FONT(12);c.fillStyle=HC.ink;const d=tr?Math.hypot(tr.x-p.pos.x,tr.z-p.pos.z):0;
     c.fillText(tr?(lvl>=2?`${Math.round(d)} m`:`~${Math.round(d/50)*50} m`):'',xr,LY.top+48);
-    if(tr&&tr.vr!=null){const v=Math.round(-tr.vr);c.fillText(Math.abs(v)<2?'Doppler: ei säteittäistä liikettä':`Doppler: ${v>0?'lähestyy':'loittonee'} ${Math.abs(v)} m/s`,xr,LY.top+66)}
+    if(tr&&tr.vr!=null){const v=Math.round(-tr.vr);c.fillText(Math.abs(v)<2?'Doppler: no radial motion':`Doppler: ${v>0?'closing':'opening'} ${Math.abs(v)} m/s`,xr,LY.top+66)}
     if(lvl>=3&&!t.isDecoy)mechDiagram(c,t,xr+200,LY.top+18,1.3)}
   // Radioviestit
   c.font=FONT(14);c.textAlign='left';let ry=H-dashH-14;const mw=Math.min(W*.42,520),Lp=LY.left;
@@ -1549,78 +1549,78 @@ function drawRadar(c,p,fy,pic,dead){
   for(const d of decoys){if(!d.alive||d.team!=='blue')continue;const q=toR(d.pos.x,d.pos.z);c.strokeStyle=HC.hud;diamond(c,q.x,q.y,4);c.stroke()}
   c.restore();
   c.fillStyle=HC.hud;c.beginPath();c.moveTo(R.x,R.y-5);c.lineTo(R.x+4,R.y+4);c.lineTo(R.x-4,R.y+4);c.fill();
-  c.font=FONT(10);c.textAlign='center';c.fillStyle=radarActive(p)?HC.hud:HC.dim;c.fillText(dead?'EI VIRTAA':radarActive(p)?(sttOn(p)?'LUKITUS':'AKTIIVI '+RSCAN.names[p.scanW]):'PASSIIVI',R.x,R.y+rr-6);
+  c.font=FONT(10);c.textAlign='center';c.fillStyle=radarActive(p)?HC.hud:HC.dim;c.fillText(dead?'NO POWER':radarActive(p)?(sttOn(p)?'LOCK':'ACTIVE '+RSCAN.names[p.scanW]):'PASSIVE',R.x,R.y+rr-6);
 }
 // Varoitin: ylös = torson suunta. Lämpö = reunalta keskustaa kohti kasvava sektori (leveys = suuntiman epävarmuus).
 // Tutka = symboli suuntimalla, voimakkaampi lähempänä keskustaa; kaari näyttää epävarmuuden. Lukitus punaisena, ohjus vilkkuu
-function drawRWR(c,p,fy,blink){
-  const V=LY.rwr,R=V.r,ang=b=>-angDiff(fy,b)-PI/2, now=gameT;
+function drawEWR(c,p,fy,blink){
+  const V=LY.ewr,R=V.r,ang=b=>-angDiff(fy,b)-PI/2, now=gameT;
   c.save();c.beginPath();c.arc(V.x,V.y,R,0,TAU);c.clip();
-  for(const [t,k] of PT.ir){const a=ang(k.b),len=clamp(k.str/RWR.irFull,.08,.9),fade=clamp(1-(now-k.seen)/RWR.lost,0,1);
+  for(const k of PT.ir.values()){const a=ang(k.b),len=clamp(k.str/EWR.irFull,.08,.9),fade=clamp(1-(now-k.seen)/EWR.lost,0,1);
     c.fillStyle=`rgba(255,150,60,${.5*fade})`;c.beginPath();c.arc(V.x,V.y,R,a-k.err,a+k.err);c.arc(V.x,V.y,R*(1-len),a+k.err,a-k.err,true);c.closePath();c.fill()}
   c.restore();
   c.font=FONT(10);c.textAlign='center';c.textBaseline='middle';c.lineWidth=1.5;
-  for(const [t,k] of PT.rad){if(now-k.seen>2.4)continue;c.globalAlpha=clamp(1.4-(now-k.seen)*.5,.25,1);const a=ang(k.b),rad=R*clamp(1-Math.log2(Math.max(1,k.str))/RWR.span,.14,.9),x=V.x+Math.cos(a)*rad,y=V.y+Math.sin(a)*rad;
+  for(const k of PT.rad.values()){if(now-k.seen>2.4)continue;c.globalAlpha=clamp(1.4-(now-k.seen)*.5,.25,1);const a=ang(k.b),rad=R*clamp(1-Math.log2(Math.max(1,k.str))/EWR.span,.14,.9),x=V.x+Math.cos(a)*rad,y=V.y+Math.sin(a)*rad;
     const col=k.lock?HC.bad:HC.warn;c.strokeStyle=c.fillStyle=col;
     c.globalAlpha=.4;c.beginPath();c.arc(V.x,V.y,rad,a-k.err,a+k.err);c.stroke();c.globalAlpha=1;
     if(!k.lock||blink){c.fillText('T',x,y);if(k.lock){c.beginPath();c.arc(x,y,7,0,TAU);c.stroke()}}c.globalAlpha=1}
   for(const M of TH.msl){const a=ang(Math.round(angTo(p.pos,M.m.position)/(PI/4))*PI/4),d=M.m.position.distanceTo(p.pos),rad=R*clamp(d/600,.15,.9);   // ohjusvaroitin: suunta 45° tarkkuudella
     if(blink){c.fillStyle=HC.bad;c.fillText('M',V.x+Math.cos(a)*rad,V.y+Math.sin(a)*rad)}}
-  c.textBaseline='alphabetic';c.fillStyle=HC.dim;c.fillText('VAROITIN',V.x,V.y+R-6);
+  c.textBaseline='alphabetic';c.fillStyle=HC.dim;c.fillText('EWR',V.x,V.y+R-6);
 }
-const SIG_BARS=[['TUT','radar',1.7],['IR','ir',1],['NÄK','vis',1.5],['ÄÄNI','snd',1.5],['EM','em',2.6]];
+const SIG_BARS=[['RAD','radar',1.7],['IR','ir',1],['VIS','vis',1.5],['SND','snd',1.5],['EM','em',2.6]];
 function drawLeftPanel(c,p){
   const Lp=LY.left; c.textAlign='left';c.font=FONT(12);c.fillStyle=p.mode==='combat'&&p.restartT<=0?HC.hud:HC.warn;
-  c.fillText(p.restartT>0?'KÄYNNISTYS':MODES[p.mode].name,Lp.x+10,Lp.y+16);
+  c.fillText(p.restartT>0?'RESTARTING':MODES[p.mode].name,Lp.x+10,Lp.y+16);
   const ds=clamp(Lp.h/42,1.6,2.8);mechDiagram(c,p,Lp.x+18+16*ds,Lp.y+24,ds);
   // Oma signaali: palkit ja vihollisen tilannekuvan arvio
   const bx=Lp.x+Lp.w*.44,bw=Math.max(8,Lp.w*.055),bh=Lp.h-52,by=Lp.y+22;
   SIG_BARS.forEach(([lab,k,mx],i)=>{const x=bx+i*(bw+7),f=clamp(p.sig[k]/mx,0,1);c.strokeStyle=HC.dim;c.strokeRect(x,by,bw,bh);
     c.fillStyle=f>.66?HC.bad:f>.33?HC.warn:HC.hud;c.fillRect(x+1,by+bh*(1-f),bw-2,bh*f);c.save();c.translate(x+bw/2+3,by+bh+4);c.font=FONT(9);c.fillStyle=HC.ink;c.textAlign='center';c.fillText(lab,-3,8);c.restore()});
-  const st=TH.seen<0?['PIILOSSA',HC.hud]:TH.seen>=2?['HAVAITTU',HC.bad]:TH.seen===1?['EPÄILTY',HC.warn]:['KADOTETTU',HC.dim];
+  const st=TH.seen<0?['HIDDEN',HC.hud]:TH.seen>=2?['DETECTED',HC.bad]:TH.seen===1?['SUSPECTED',HC.warn]:['LOST',HC.dim];
   c.font=FONT(12);c.fillStyle=st[1];c.fillText(st[0],bx,Lp.y+Lp.h-6);
   const tx=Lp.x+Lp.w-30,tyy=Lp.y+14,th=Lp.h-30;
   c.strokeStyle=HC.dim;c.strokeRect(tx,tyy,12,th);const zero=tyy+th*(1/1.4);c.beginPath();c.moveTo(tx-4,zero);c.lineTo(tx+16,zero);c.stroke();
   c.fillStyle=p.throttle<0?HC.warn:HC.hud;const tv=p.throttle/1.4*th;c.fillRect(tx+2,tv>0?zero-tv:zero,8,Math.abs(tv));
   c.textAlign='right';c.fillStyle=HC.ink;c.fillText(`${Math.round(Math.abs(p.speed)*3.6)} km/h`,tx-6,Lp.y+16);
 }
-const GUN_KEY={laser:'V',ac:'O',mslR:'VÄLI',mslI:'F'};
+const GUN_KEY={laser:'LMB',ac:'RMB',mslR:'SPC',mslI:'F'};
 function drawRightPanel(c,p){
   const Rp=LY.right,lh=Math.min(18,(Rp.h-14)/6); c.textAlign='left';c.font=FONT(12);
   const tgt=p.target&&p.target.alive?p.target:null;
   p.guns.forEach((g,i)=>{const y=Rp.y+14+i*lh;
     let st='';if(!g.dead&&g.w.kind==='missile'){const gd=guideFor(p,g,tgt);
-      st=gd==='radar'?'LUKITTU':gd==='hoj'?'HOJ':gd==='ir'?'IR-LUKITUS':g.w.guide==='radar'&&tgt&&p.lock.t===tgt?Math.round(p.lock.time/SENS.lockT*100)+' %':'ohjaamaton'}
+      st=gd==='radar'?'LOCKED':gd==='hoj'?'HOJ':gd==='ir'?'IR LOCK':g.w.guide==='radar'&&tgt&&p.lock.t===tgt?Math.round(p.lock.time/SENS.lockT*100)+' %':'unguided'}
     c.fillStyle=g.dead?'#555':g.cd>0||g.burst>0?HC.dim:HC.hud;
-    c.fillText(`${GUN_KEY[g.key]}  ${g.w.name}${g.dead?' — tuhottu':''}`,Rp.x+10,y+4);
+    c.fillText(`${GUN_KEY[g.key]}  ${g.w.name}${g.dead?' — destroyed':''}`,Rp.x+10,y+4);
     if(!g.dead){c.fillStyle=HC.ink;c.fillText(`${g.ammo<Infinity?g.ammo:''} ${st}`,Rp.x+Rp.w*.5,y+4)}
     if(!g.dead){const bx=Rp.x+Rp.w-82;c.fillStyle='#1d3d33';c.fillRect(bx,y-4,40,5);c.fillStyle=g.cd>0?HC.warn:HC.hud;c.fillRect(bx,y-4,40*(1-g.cd/g.w.cool),5)}});
   const sy=Rp.y+14+4*lh+6;c.fillStyle=HC.ink;
-  c.fillText(`T tutka ${radarActive(p)?'AKT':'PASS'}   G ECM ${p.hasEcm?(p.ecmOn?'PÄÄLLÄ':'pois'):'—'}`,Rp.x+10,sy);
-  c.fillText(`Q silppu ${p.cm.chaff}  E soihtu ${p.cm.flare}  B majakka ${p.cm.decoy}`,Rp.x+10,sy+lh);
+  c.fillText(`T radar ${radarActive(p)?'ACT':'PASS'}   G ECM ${p.hasEcm?(p.ecmOn?'ON':'off'):'—'}`,Rp.x+10,sy);
+  c.fillText(`Q chaff ${p.cm.chaff}  E flare ${p.cm.flare}  B decoy ${p.cm.decoy}`,Rp.x+10,sy+lh);
   const hxp=Rp.x+Rp.w-26,hf=clamp(p.heat/100,0,1);c.strokeStyle=HC.dim;c.strokeRect(hxp,Rp.y+10,14,Rp.h-24);
   c.fillStyle=hf>.8?HC.bad:hf>.55?HC.warn:HC.hud;c.fillRect(hxp+2,Rp.y+10+(Rp.h-24)*(1-hf),10,(Rp.h-24)*hf);
-  c.textAlign='center';c.font=FONT(10);c.fillStyle=HC.ink;c.fillText('LÄMPÖ',hxp+7,Rp.y+Rp.h-3);
+  c.textAlign='center';c.font=FONT(10);c.fillStyle=HC.ink;c.fillText('HEAT',hxp+7,Rp.y+Rp.h-3);
 }
 const f1=v=>v.toFixed(1);
 function drawDebug(c){ // rautalankanäkymä: signaalit, havaintotasot ja lukitukset jokaisen robotin päällä
   c.font=FONT(11);c.textAlign='center';
   for(const t of targets){if(t===player)continue;tCenter(t,_a);_a.y+=9;const s=project(_a);if(!s)continue;
     const b=PIC.blue.get(t),r=PIC.red.get(t),S=t.sig,lines=[
-      `${t.name} · ${t.isDecoy?'harha':MODES[t.mode].name}${t.ecmOn?' · ECM':''}${radarActive(t)?' · tutka':''}`,
-      `T ${f1(S.radar)} IR ${f1(S.ir)} N ${f1(S.vis)} Ä ${f1(S.snd)} EM ${f1(S.em)}`,
-      `sininen ${b?b.lvl+(b.fake?'h':''):'-'} · punainen ${r?r.lvl:'-'}${t.lock&&t.lock.t?` · lukko ${t.lock.t.name} ${f1(t.lock.time)}`:''}`,
-      b&&b.dop!=null?`Doppler ${f1(b.dop)} · ${b.sky?'taivas':'välke'}${b.vr!=null?' · vr '+f1(b.vr):''}`:''];
+      `${t.name} · ${t.isDecoy?'decoy':MODES[t.mode].name}${t.ecmOn?' · ECM':''}${radarActive(t)?' · radar':''}`,
+      `R ${f1(S.radar)} IR ${f1(S.ir)} V ${f1(S.vis)} S ${f1(S.snd)} EM ${f1(S.em)}`,
+      `blue ${b?b.lvl+(b.fake?'h':''):'-'} · red ${r?r.lvl:'-'}${t.lock&&t.lock.t?` · lock ${t.lock.t.name} ${f1(t.lock.time)}`:''}`,
+      b&&b.dop!=null?`Doppler ${f1(b.dop)} · ${b.sky?'sky':'clutter'}${b.vr!=null?' · vr '+f1(b.vr):''}`:''];
     lines.forEach((l,i)=>{c.fillStyle='#000c';c.fillText(l,s.x+1,s.y-30+i*13+1);c.fillStyle=t.team==='blue'?'#9fe8ff':'#ffb09a';c.fillText(l,s.x,s.y-30+i*13)});
     if(!t.isDecoy){const g=gazeAt(t);_a.y-=9;_b.set(_a.x+Math.sin(g)*40,_a.y,_a.z+Math.cos(g)*40);const o=project(_a),e=project(_b);   // katsesektorin suunta
       if(o&&e){c.strokeStyle='#ffcc33';c.lineWidth=2;c.beginPath();c.moveTo(o.x,o.y);c.lineTo(e.x,e.y);c.stroke()}}}
   const r=PIC.red.get(player);c.textAlign='left';c.fillStyle='#fff';
-  c.fillText(`[F2] oma signaali T ${f1(player.sig.radar)} IR ${f1(player.sig.ir)} N ${f1(player.sig.vis)} Ä ${f1(player.sig.snd)} EM ${f1(player.sig.em)} · vihollisen tieto: ${r?r.lvl:'-'} · ${TH.sky?'siluetti':TH.notch?'lovessa':TH.paint.length?'näkyy Dopplerissa':'ei tutkia'}`,clamp(W*.11,60,140),LY.top+290);
+  c.fillText(`[F2] own signature R ${f1(player.sig.radar)} IR ${f1(player.sig.ir)} V ${f1(player.sig.vis)} S ${f1(player.sig.snd)} EM ${f1(player.sig.em)} · enemy knowledge: ${r?r.lvl:'-'} · ${TH.sky?'skylined':TH.notch?'notched':TH.paint.length?'Doppler visible':'no radars'}`,clamp(W*.11,60,140),LY.top+290);
 }
 function setWire(on){wire=on;for(const mt of [...matCache.values(),vcolMat,burntMat])mt.wireframe=on;outlineMat.visible=!on}
 
 // ---------- Syöte ----------
-function aimBeam(dir){const p=player;if(p.scanW===0)return;p.scanOff=clamp(p.scanOff+dir*RSCAN.offStep,-PI,PI);popup(`KEILAN SUUNTA ${Math.round(-p.scanOff*180/PI)}°`,HC.hud)}
+function aimBeam(dir){const p=player;if(p.scanW===0)return;p.scanOff=clamp(p.scanOff+dir*RSCAN.offStep,-PI,PI);popup(`BEAM AZIMUTH ${Math.round(-p.scanOff*180/PI)}°`,HC.hud)}
 addEventListener('wheel',e=>{if(state==='play')aimBeam(e.deltaY<0?1:-1)},{passive:true});
 addEventListener('keydown',e=>{
   if(e.code==='KeyF'&&e.shiftKey){showFps=!showFps;return}
@@ -1630,11 +1630,11 @@ addEventListener('keydown',e=>{
   if(e.code==='Space')e.preventDefault();
   const p=player;
   if(e.code==='KeyR')pickTarget();
-  if(e.code==='KeyY'){p.scanW=(p.scanW+1)%RSCAN.widths.length;if(p.scanW===0)p.scanOff=0;popup(`TUTKAN SEKTORI ${RSCAN.names[p.scanW]}`,HC.hud)}
+  if(e.code==='KeyY'){p.scanW=(p.scanW+1)%RSCAN.widths.length;if(p.scanW===0)p.scanOff=0;popup(`RADAR SECTOR ${RSCAN.names[p.scanW]}`,HC.hud)}
   if(e.code==='KeyH'||e.code==='KeyJ')aimBeam(e.code==='KeyH'?1:-1);
-  if(e.code==='KeyN'){ttsOn=!ttsOn;if(!ttsOn)stopSpeech();popup(ttsOn?'RADIOPUHE PÄÄLLÄ':'RADIOPUHE POIS',HC.hud)}
-  if(e.code==='KeyT'){p.radarOn=!p.radarOn;popup(p.radarOn?'TUTKA AKTIIVINEN':'TUTKA PASSIIVINEN',HC.hud)}
-  if(e.code==='KeyG'&&p.hasEcm&&p.mode!=='off'){p.ecmOn=!p.ecmOn;popup(p.ecmOn?'HÄIRINTÄ PÄÄLLÄ':'HÄIRINTÄ POIS',HC.hud)}
+  if(e.code==='KeyN'){ttsOn=!ttsOn;if(!ttsOn)stopSpeech();popup(ttsOn?'RADIO VOICES ON':'RADIO VOICES OFF',HC.hud)}
+  if(e.code==='KeyT'){p.radarOn=!p.radarOn;popup(p.radarOn?'RADAR ACTIVE':'RADAR PASSIVE',HC.hud)}
+  if(e.code==='KeyG'&&p.hasEcm&&p.mode!=='off'){p.ecmOn=!p.ecmOn;popup(p.ecmOn?'JAMMER ON':'JAMMER OFF',HC.hud)}
   if(e.code==='KeyZ')cycleMode();
   if(e.code==='KeyQ')deployCM(p,'chaff');
   if(e.code==='KeyE')deployCM(p,'flare');

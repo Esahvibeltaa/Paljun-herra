@@ -459,3 +459,10 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 
 ## Prototyypin v0.1 sisältö
 `mech/index.html` + `mech/three.min.js` (Three.js r128, MIT). Ohjaamonäkymä, toon-polygonigrafiikka, siipimiehet, vihollisaallot ja 2D-HUD. Shift+F näyttää kehysnopeuden. Artifact: https://claude.ai/artifact/2aFCoKsQ8aaNQWWFxbXpYS
+
+## Englanninkielinen käyttöliittymä ja siivous (v0.4.7)
+
+- Kaikki pelin tekstit (valikko, HUD, viestit, tehtävät, loppuraportti, aseet, mechit) englanniksi. Suomennos tehdään myöhemmin omana kielitiedostonaan.
+- Mechtyypit: Warden, Wolf, Bear, Whisper, Giant (sisäiset avaimet ennallaan). Siipimiesten kutsumerkit Kuikka/Ahma/Routa säilyvät.
+- Tutkavaroitin on nyt **EWR** (electronic warning receiver), myös koodissa (`EWR`, `drawEWR`, `LY.ewr`).
+- Siivous: scope-analyysi (acorn + eslint-scope) ei löytänyt kuin muutaman kuolleen muuttujan: `heatBeepT`, käyttämätön `m.pRadar`-lippu (korvattu `pRadarT`:llä), turhat silmukkamuuttujat EWR-piirrossa.
