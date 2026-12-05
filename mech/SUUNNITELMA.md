@@ -557,3 +557,8 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 
 - Ohjaamoa laskettiin, jotta kuomun katto on torson yläreunan tasossa. Ohjaamo työntyy torson etupinnalta kuin helikopterin nokka. Silmäpiste ihmisjalkaisella 3,44 m ja lintujalkaisella 3,14 m torson origosta (ennen 4,9 / 4,5). Pilotin silmä on noin 1,5 m aiempaa alempana.
 - Optisen tunnistuksen testi tähtää nyt kohteen keskelle oikealta silmäkorkeudelta. Aiemmin se tähtäsi väärältä korkeudelta jättiläisen jalkoihin, mikä selitti 350–550 m:n epävakaat tulokset. Nyt tunnistus onnistuu 200, 350 ja 550 m:stä.
+
+## Kuomun kevyt panssari (v0.6.6)
+
+- Ulkomallin kuomun ympärille lisättiin `canopyArmor`, jonka mitat ovat `CKA`-taulukossa. Panssari koostuu alaosan kaukalosta, joka kallistuu hieman sisäänpäin, ja leuasta, joiden yläreunassa on joukkueen korostevärinen lista. Lisäksi umpinaisten takasivujen päällä on poskilevyt. Ikkunat jäävät näkyviin aukoiksi.
+- Panssari on vain ulkomallissa. Se on ikkunoiden alareunan alapuolella ja takasivujen päällä, joten sisänäkymä ei muutu. Geometria tehdään kerran joukkuetta kohden kuten kuomussa, joten kehysaika ei muutu. Pelin panssariarvot (`ARMOR_BASE.hd`) ovat ennallaan.
