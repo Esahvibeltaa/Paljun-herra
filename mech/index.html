@@ -1582,15 +1582,16 @@ function finish(res){
 // sivuikkunat ovat 45° kulmassa, muut seinät umpinaiset, katossa kulkuluukku.
 // Piirretään omana kohtauksenaan omalla kameralla (lähitaso 2 cm) maailman päälle syvyyspuskurin tyhjennyksen jälkeen,
 // joten pääkameran lähitaso ja syvyystarkkuus pysyvät ennallaan. Värit valmiiksi valaistuja (MeshBasic).
-// z = etuikkunan etäisyys, hw = etuikkunan puolileveys, w = hytin puolileveys, sill = ikkunan alareuna (2D-kojelaudan takana)
-const CK3={z:.8,hw:.36,w:.5,sill:-.3,top:.34,roof:.36,back:.42,floor:-1.3,post:.045,hatchR:.27,hatchZ:-.02,dashLow:-.62,con:-.62,
+// z = etuikkunan etäisyys, hw = etuikkunan puolileveys, w = hytin puolileveys, sill = ikkunan alareuna (2D-kojelaudan takana),
+// sideEnd = sivuikkunan takareuna (istuimen selkänojan linja, kuten taisteluhelikopterissa), rivetGap = niittiväli
+const CK3={z:.8,hw:.36,w:.5,sideEnd:.2,rivet:.009,rivetGap:.07,sill:-.3,top:.34,roof:.36,back:.42,floor:-1.3,post:.045,hatchR:.27,hatchZ:-.02,dashLow:-.62,con:-.62,
   metal:0x3b424a,dark:0x262a30,frame:0x56606b,floorC:0x1d2024,stripe:0xf0b429,red:0xb3261e,amb:.75,key:.75,fill:.35};
 // Pilotin nivelpisteet (silmästä): lantio, polvi, nilkka, olkapää, kyynär, ranne (x = oikea puoli, peilataan vasemmalle)
 const PILOT={hip:[.1,-.76,.03],knee:[.11,-.73,-.52],ankle:[.12,-1.2,-.6],sh:[.2,-.22,.07],elb:[.25,-.57,-.02],wr:[.3,-.5,-.27],
   suit:0x56603f,suitD:0x444c32,glove:0x18191a,boot:0x1f1d1b,strap:0x2c2c2a,metal:0x9aa0a6};
 const ckScene=new THREE.Scene(), ckCam=new THREE.PerspectiveCamera(70,1,.02,6);
 const cockpit=new THREE.Group(); cockpit.visible=false; ckScene.add(cockpit);
-const ckBox=new THREE.BoxGeometry(1,1,1),ckCyl=new THREE.CylinderGeometry(1,1,1,12),ckBall=new THREE.SphereGeometry(1,12,8);
+const ckBox=new THREE.BoxGeometry(1,1,1),ckCyl=new THREE.CylinderGeometry(1,1,1,12),ckBall=new THREE.SphereGeometry(1,12,8),ckRivet=new THREE.SphereGeometry(1,5,3);   // niitti: kevyt kupu (~30 kolmiota)
 // Osaluettelon apu: kappale paikkaan (x,y,z), koko (sx,sy,sz), kierto (ry,rx,rz)
 function ckParts(){
   const parts=[],_q=new THREE.Quaternion(),_e=new THREE.Euler(0,0,0,'YXZ'),up=new THREE.Vector3(0,1,0),A=new THREE.Vector3(),B=new THREE.Vector3();
@@ -1617,20 +1618,29 @@ const ckCtl={stick:new THREE.Group(),thr:new THREE.Group(),head:null};   // liik
   const seg=(a,b,y0,y1,t,color,inset=0)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx=dz/L,nz=-dx/L;
     add(ckBox,(a[0]+b[0])/2+nx*(t/2-inset),(y0+y1)/2,(a[1]+b[1])/2+nz*(t/2-inset),L,y1-y0,t,color,Math.atan2(-dz,dx))};
   const BL=[-C.w,C.back],SL=[-C.w,-(C.z-(C.w-C.hw))],FL=[-C.hw,-C.z],FR=[C.hw,-C.z],SR=[C.w,SL[1]],BR=[C.w,C.back];
-  const wins=[[SL,FL],[FL,FR],[FR,SR]],walls=[[BL,SL],[SR,BR],[BR,BL]];
+  const BW=[-C.w,C.sideEnd],BWR=[C.w,C.sideEnd];   // sivuikkunat jatkuvat pilotin sivulle selkänojan linjaan asti
+  const wins=[[BW,SL],[SL,FL],[FL,FR],[FR,SR],[SR,BWR]],walls=[[BL,BW],[BWR,BR],[BR,BL]];
+  // niittirivi seinän sisäpintaan janalle a→b korkeudella y (tai pystyyn y0→y1 pisteessä a)
+  const rivets=(a,b,y0,y1)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),dy=y1-y0,n=Math.max(1,Math.round(Math.hypot(L,dy)/C.rivetGap)),nx=dz/(L||1),nz=-dx/(L||1);
+    for(let i=0;i<=n;i++){const t=i/n;add(ckRivet,a[0]+dx*t-nx*.004,y0+dy*t,a[1]+dz*t-nz*.004,C.rivet,C.rivet,C.rivet,0x8a939c)}};
+  for(const [a,b] of wins){rivets(a,b,C.sill-.02,C.sill-.02);rivets(a,b,C.top+.012,C.top+.012)}
   for(const [a,b] of [...wins,...walls])seg(a,b,C.floor,C.sill,.03,C.metal);                    // alaseinät
   for(const [a,b] of wins){seg(a,b,C.sill-.03,C.sill,.09,C.frame,.06);seg(a,b,C.top-.035,C.top+.01,.06,C.frame,.03);seg(a,b,C.top,C.roof+.01,.03,C.dark)}   // karmit ja otsa
   for(const [a,b] of walls){seg(a,b,C.sill,C.roof,.03,C.metal);seg(a,b,C.top-.06,C.top-.045,.04,C.dark,.01)}   // umpiseinät ja sauma
-  for(const [p,r] of [[FL,PI/8],[FR,-PI/8],[SL,-PI/8],[SR,PI/8]])add(ckBox,p[0],(C.sill+C.top)/2,p[1],C.post,C.top-C.sill,C.post*1.3,C.frame,r);   // ikkunapilarit
+  for(const [p,r] of [[FL,PI/8],[FR,-PI/8],[SL,-PI/8],[SR,PI/8],[BW,0],[BWR,0]])add(ckBox,p[0],(C.sill+C.top)/2,p[1],C.post,C.top-C.sill,C.post*1.3,C.frame,r);   // ikkunapilarit
   add(ckBox,0,C.roof+.01,(C.back-C.z)/2,2*C.w+.06,.02,C.back+C.z,C.dark);                         // katto
   add(ckBox,0,C.floor,(C.back-C.z)/2,2*C.w,.02,C.back+C.z,C.floorC);                              // lattia
-  add(ckBox,0,(C.sill+C.dashLow)/2,-C.z+.11,2*C.hw+.08,C.sill-C.dashLow,.24,C.metal);             // mittaristo (2D-kojelaudan takana), polvitila alla
+  add(ckBox,0,(C.sill+C.dashLow)/2,-C.z+.11,2*C.hw+.08,C.sill-C.dashLow,.24,C.metal);
+  add(ckBox,0,C.sill+.015,-C.z+.2,2*C.hw+.04,.025,.26,0x202327); add(ckBox,0,C.sill-.01,-C.z+.33,2*C.hw,.05,.02,0x202327);   // häikäisysuoja reunalistoineen             // mittaristo (2D-kojelaudan takana), polvitila alla
   for(const sd of [-1,1]){add(ckBox,sd*.33,-1.27,-.72,.14,.03,.24,C.dark,0,-.3);                  // polkimet
     add(ckBox,sd*(C.w-.12),C.con-.01,-.16,.22,.02,.92,C.frame);                                   // sivukonsolit
     add(ckBox,sd*(C.w-.12),(C.con+C.floor)/2,-.16,.22,C.con-C.floor,.9,C.metal);
     for(let i=0;i<4;i++){add(ckBox,sd*(C.w-.07),C.con+.008,-.5+i*.17,.07,.015,.05,C.dark);
       add(ckCyl,sd*(C.w-.07),C.con+.02,-.5+i*.17,.01,.02,.01,[C.stripe,0x4caf50,C.red,0xd9d9d9][i])}
-    add(ckBox,sd*(C.w-.015),(C.sill+C.top)/2,(SL[1]+C.back)/2+.05,.02,.36,.5,0x30363d);          // seinäpaneeli
+    add(ckBox,sd*(C.w-.015),(C.sill+C.top)/2,(C.sideEnd+C.back)/2+.02,.02,.4,.16,0x30363d);      // seinäpaneeli ikkunan takana
+    rivets([sd*C.w,C.sideEnd+.03],[sd*C.w,C.sideEnd+.03],C.sill,C.top);                           // B-pilarin niitit
+    add(ckBox,sd*(C.w-.03),C.top-.08,(SL[1]+C.sideEnd)/2,.02,.02,.4,0x1c1e21);                    // kahva ikkunan yläpuolella
+    for(const z of [SL[1]+.08,C.sideEnd-.08])add(ckBox,sd*(C.w-.02),C.top-.07,z,.02,.04,.02,0x1c1e21)
     for(let i=0;i<6;i++)add(ckBox,sd*(C.w-.005),C.sill-.07,-.45+i*.1,.02,.035,.05,i%2?C.stripe:0x1a1a1a)}
   // istuin: pohja, selkänoja (kallistus 10°), niskatuki ja sivutuet; takana sammutin
   add(ckBox,0,-.89,-.04,.5,.06,.52,0x2e3238); add(ckBox,0,(-.92+C.floor)/2,0,.42,-.92-C.floor,.42,C.dark);

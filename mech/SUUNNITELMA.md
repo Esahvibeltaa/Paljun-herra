@@ -527,3 +527,9 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - Pilotin 3D-malli: lentohaalari, olka- ja lantiovaljaat soljen kanssa, polvilauta, reisitasku, nimilappu, hanskat ja saappaat. Pää ja kypärä visiireineen ovat omana osanaan ja piilossa ohjaamonäkymässä (kamera = pilotin silmät).
 - Oikea käsi on ohjaussauvalla oikealla konsolilla, vasen kaasuvivulla vasemmalla. Sauva kallistuu käännöksen mukaan ja kaasuvipu liikkuu kaasun mukaan.
 - Seinät ovat nyt alle 0,5 m päässä silmästä, joten ohjaamo piirretään omana kohtauksenaan omalla kameralla (lähitaso 2 cm) syvyyspuskurin tyhjennyksen jälkeen. Pääkameran lähitaso ja syvyystarkkuus pysyvät ennallaan. Piirtokutsuja on +4 (ohjaamo, pilotti, sauva, vipu), kehysaika ennallaan (~2,5–3 ms).
+
+## Sivuikkunat pilotin sivulle (v0.6.2)
+
+- Mallina taisteluhelikopterin ohjaamo. Etuviistojen 45° ikkunoiden jälkeen sivuikkunat jatkuvat suoraan pilotin sivulle istuimen selkänojan linjaan (0,2 m silmän takana). Ennen ne loppuivat hassusti pilotin eteen. Ikkunan takareunassa on B-pilari, ja sen takana seinä on umpinainen.
+- Ikkunoiden karmeissa ja B-pilarissa on niittirivit (kevyt 5-sivuinen kupu, ~30 kolmiota). Mittariston päällä on häikäisysuoja reunalistoineen ja sivuikkunoiden yläpuolella tartuntakahvat.
+- Ohjaamo ja pilotti ovat yhteensä noin 8 800 kolmiota. Kehysaika ennallaan.
