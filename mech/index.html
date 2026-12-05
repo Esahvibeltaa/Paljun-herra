@@ -93,8 +93,9 @@ const RIDGE={scale:190,height:34,sharp:5};   // harjanteiden mittakaava (m), kor
 const CELL=WORLD.size/WORLD.seg, HALF=WORLD.size/2, NV=WORLD.seg+1;
 const SKY={top:0x26365a,mid:0x8a6f86,hor:0xeaa877,fog:0xd49d7c,sun:0xffe3b3};
 const OUTLINE=.24;               // ääriviivan paksuus (yksikköä)
-// jalkojen perusasento, lantion korkeus ja pilotin silmä torson koordinaateissa [y, z]: ohjaamo on torson etuyläkulmassa
-const HIP={human:{a:.15,y:10.2,eye:[4.9,2.2]},bird:{a:.7,y:8.0,eye:[4.5,3.2]}};
+// jalkojen perusasento, lantion korkeus ja pilotin silmä torson koordinaateissa [y, z]: ohjaamo on torson etupinnalla niin,
+// että kuomun katto (silmä + CK3.roof + .01) on torson yläreunan tasossa (ihminen 3,8, lintu 3,5)
+const HIP={human:{a:.15,y:10.2,eye:[3.44,2.2]},bird:{a:.7,y:8.0,eye:[3.14,3.2]}};
 // Aseet: pen = läpäisy (mm), penFar = läpäisy kantaman päässä, dmg = rakennevaurio läpäisystä, wear = panssarin kuluma (mm)
 const WPN={
   laser:{name:'Medium Laser',short:'M.Laser',kind:'beam',type:'energy',pen:30,dmg:9,wear:18,heat:7,cool:.9,dur:.5,range:450},

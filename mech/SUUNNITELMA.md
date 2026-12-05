@@ -552,3 +552,8 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - Vanha laatikkopää (2,8 × 1,5 m) poistettu. Kuomu on osuma-alue 'hd'.
 - Ohjaamo on torson etuyläkulmassa. Pilotin silmäpiste on taulukossa `HIP[jalat].eye` (torson koordinaateissa), ja sitä käyttävät sekä kamera että ulkomallin sijoitus. Siksi sisältä nähdyt ikkunat ovat oikeasti torson ulkopuolella.
 - Huomio: oikeassa mittakaavassa 1 m leveä ohjaamo on 16,5 m mechin päällä pieni koppi. Jos halutaan näyttävämpi pää, kuomun ympärille voi lisätä panssaroidun suojarungon (ei vaikuta sisänäkymään).
+
+## Ohjaamo torson etupintaan (v0.6.5)
+
+- Ohjaamoa laskettiin, jotta kuomun katto on torson yläreunan tasossa. Ohjaamo työntyy torson etupinnalta kuin helikopterin nokka. Silmäpiste ihmisjalkaisella 3,44 m ja lintujalkaisella 3,14 m torson origosta (ennen 4,9 / 4,5). Pilotin silmä on noin 1,5 m aiempaa alempana.
+- Optisen tunnistuksen testi tähtää nyt kohteen keskelle oikealta silmäkorkeudelta. Aiemmin se tähtäsi väärältä korkeudelta jättiläisen jalkoihin, mikä selitti 350–550 m:n epävakaat tulokset. Nyt tunnistus onnistuu 200, 350 ja 550 m:stä.
