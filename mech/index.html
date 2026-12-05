@@ -1575,61 +1575,109 @@ function finish(res){
   $('end').hidden=false;
 }
 
-// ---------- Ohjaamo (3D) ----------
-// Kameran ympärillä (paikalliset metrit, -z eteen). Etuikkuna on kapea ja työntyy eteen, sivuikkunat 45° kulmassa,
-// sivuseinissä ikkunat takaviistoon, takaseinä umpinainen, katossa kulkuluukku. Oma kerros 2: zoom- ja lämpökamera eivät näe sitä.
-// z = etuikkunan etäisyys, hw = etuikkunan puolileveys, w = hytin puolileveys, sill = ikkunan alareuna (kojelaudan taakse)
-const CK3={z:1.05,hw:.52,w:1.05,sideWin:.3,sill:-.4,top:.62,roof:.84,back:.95,floor:-1.15,post:.075,hatchR:.34,hatchZ:.12,
-  metal:0x3b424a,dark:0x262a30,frame:0x56606b,floorC:0x1d2024,stripe:0xf0b429,red:0xb3261e,layer:2,amb:.75,key:.75,fill:.35};   // amb/key/fill = leivotun valon osuudet
-const cockpit=new THREE.Group(); cockpit.visible=false; scene.add(cockpit); camera.layers.enable(CK3.layer);
-(()=>{
-  const C=CK3,parts=[],box=new THREE.BoxGeometry(1,1,1),cyl=new THREE.CylinderGeometry(1,1,1,16),_q=new THREE.Quaternion(),_e=new THREE.Euler(0,0,0,'YXZ');
-  const add=(geo,x,y,z,sx,sy,sz,color,ry=0,rx=0)=>parts.push({geo,color,mat:new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),_q.setFromEuler(_e.set(rx,ry,0)).clone(),new THREE.Vector3(sx,sy,sz))});
-  // seinäpala tasokuvassa pisteestä a pisteeseen b, korkeudelta y0 korkeudelle y1, paksuus t siirrettynä ulospäin
-  const seg=(a,b,y0,y1,t,color,inset=0)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx=dz/L,nz=-dx/L;   // normaali ulos (kiertosuunta myötäpäivään)
-    add(box,(a[0]+b[0])/2+nx*(t/2-inset),(y0+y1)/2,(a[1]+b[1])/2+nz*(t/2-inset),L,y1-y0,t,color,Math.atan2(-dz,dx))};
-  const BL=[-C.w,C.back],SL=[-C.w,-(C.z-(C.w-C.hw))],FL=[-C.hw,-C.z],FR=[C.hw,-C.z],SR=[C.w,SL[1]],BR=[C.w,C.back];
-  const BW=[-C.w,C.sideWin],BWR=[C.w,C.sideWin];   // sivuikkunan takareuna: sivuikkunoista näkee takaviistoon (soihdut)
-  const wins=[[BW,SL],[SL,FL],[FL,FR],[FR,SR],[SR,BWR]],walls=[[BL,BW],[BWR,BR],[BR,BL]];
-  for(const [a,b] of [...wins,...walls])seg(a,b,C.floor,C.sill,.05,C.metal);                    // alaseinät
-  for(const [a,b] of wins){seg(a,b,C.sill-.05,C.sill,.16,C.frame,.12);seg(a,b,C.top-.06,C.top+.02,.12,C.frame,.06);   // ikkunan alakarmi ja yläpalkki
-    seg(a,b,C.top,C.roof,.05,C.dark)}                                                             // ikkunan yläpuolinen otsa
-  for(const [a,b] of walls){seg(a,b,C.sill,C.roof,.05,C.metal);
-    for(const y of [C.sill+.25,C.top-.05])seg(a,b,y,y+.025,.07,C.dark,.02)}                       // umpiseinät ja paneelisaumat
-  for(const [p,r] of [[FL,PI/8],[FR,-PI/8],[SL,-PI/8],[SR,PI/8],[BW,0],[BWR,0]])add(box,p[0],(C.sill+C.top)/2,p[1],C.post,C.top-C.sill,C.post*1.4,C.frame,r);   // ikkunapilarit
-  add(box,0,C.roof,(C.back-C.z)/2,2*C.w+.1,.04,C.back+C.z,C.dark);                                // katto
-  add(box,0,C.floor,(C.back-C.z)/2,2*C.w,.04,C.back+C.z,C.floorC);                                // lattia
-  add(box,0,C.sill-.16,-C.z+.2,2*C.hw,.32,.42,C.metal);                                          // kojelaudan runko (2D-mittariston takana)
-  for(const sd of [-1,1]){add(box,sd*(C.w-.17),C.sill-.12,.15,.3,.05,1.25,C.frame);              // sivukonsolit
-    add(box,sd*(C.w-.17),(C.sill-.12+C.floor)/2,.15,.3,C.sill-.12-C.floor,1.2,C.metal);
-    for(let i=0;i<4;i++){add(box,sd*(C.w-.17),C.sill-.085,-.3+i*.24,.12,.03,.08,C.dark);
-      add(cyl,sd*(C.w-.12),C.sill-.07,-.3+i*.24,.018,.03,.018,[C.stripe,0x4caf50,C.red,0xd9d9d9][i])}}   // kytkinrivit ja nupit
-  // takaseinä: huoltopaneeli ja sammutin
-  add(box,0,(C.sill+C.top)/2,C.back-.03,.8,.5,.02,C.dark); add(cyl,-.78,C.sill+.1,C.back-.12,.07,.45,.07,C.red); add(box,-.78,C.sill-.16,C.back-.12,.1,.05,.1,C.dark);
-  // kattoluukku: kehys, varoitusraidat, kansi, käsipyörä ja saranat
-  const hz=C.hatchZ,hy=C.roof-.02;
-  for(let i=0;i<20;i++){const a=i/20*TAU,r=C.hatchR+.09;add(box,Math.sin(a)*r,hy-.005,hz+Math.cos(a)*r,.11,.012,.06,i%2?C.stripe:0x1a1a1a,a)}
-  for(let i=0;i<24;i++){const a=i/24*TAU,r=C.hatchR+.02;add(box,Math.sin(a)*r,hy-.025,hz+Math.cos(a)*r,.1,.05,.06,C.frame,a)}   // kehysrengas
-  add(cyl,0,hy-.02,hz,C.hatchR,.03,C.hatchR,0x4a5159);
-  add(cyl,0,hy-.08,hz,.02,.12,.02,C.frame);                                                       // akseli
-  for(let i=0;i<12;i++){const a=i/12*TAU;add(box,Math.sin(a)*.12,hy-.14,hz+Math.cos(a)*.12,.07,.025,.025,C.red,a)}   // käsipyörä
-  for(let i=0;i<3;i++){const a=i/3*TAU;add(box,Math.sin(a)*.06,hy-.14,hz+Math.cos(a)*.06,.012,.015,.12,C.red,a)}
-  for(const sd of [-1,1]){add(box,sd*.14,hy-.04,hz+C.hatchR+.02,.1,.06,.08,C.dark);               // saranat
-    add(box,sd*(C.hatchR+.2),hy-.07,hz,.03,.03,.34,C.frame);add(box,sd*(C.hatchR+.2),hy-.045,hz-.15,.03,.05,.03,C.frame);add(box,sd*(C.hatchR+.2),hy-.045,hz+.15,.03,.05,.03,C.frame)}   // kahvat
-  add(box,0,hy-.05,hz-C.hatchR-.01,.16,.03,.05,C.stripe);                                         // salpa
-  // sivuseinien paneelit, putki ja varoitusraita
-  for(const sd of [-1,1]){const x=sd*(C.w-.03);
-    add(box,x,(C.sill+C.top)/2+.05,(C.sideWin+C.back)/2,.03,.5,.45,0x30363d);
-    add(cyl,sd*(C.w-.06),C.top+.08,.2,.025,1.4,.025,0x6c747c,0,PI/2);
-    for(let i=0;i<8;i++)add(box,x-sd*.005,C.sill-.1,-.3+i*.12,.03,.05,.06,i%2?C.stripe:0x1a1a1a)}
-  let k=0; const m=mergeParts(parts,new THREE.MeshBasicMaterial({vertexColors:true,fog:false}),()=>hash(k++,11));
-  // Valaistus leivotaan väreihin: ohjaamo kääntyy mechin mukana, joten oma valo pysyy samana eikä vaadi valolähteitä.
-  // L1 = suunta etuikkunoiden valoon (eteen-ylös), L2 = heikko täytevalo alhaalta mittareista.
+// ---------- Ohjaamo (3D) ja pilotti ----------
+// Mitat metreinä silmästä (kamera = pilotin silmät, -z eteen, +y ylös). Mitoitus 185 cm pitkälle pilotille:
+// istuva silmäkorkeus 0,84 m, hartiat 0,22 m silmän alla ja 0,50 m leveät, kyynär 0,24 m istuimesta, polvi 0,63 m lantiosta.
+// Hytti on hävittäjän ohjaamon kokoinen: 1,0 m leveä, katto 0,36 m silmän yläpuolella. Etuikkuna työntyy eteen,
+// sivuikkunat ovat 45° kulmassa, muut seinät umpinaiset, katossa kulkuluukku.
+// Piirretään omana kohtauksenaan omalla kameralla (lähitaso 2 cm) maailman päälle syvyyspuskurin tyhjennyksen jälkeen,
+// joten pääkameran lähitaso ja syvyystarkkuus pysyvät ennallaan. Värit valmiiksi valaistuja (MeshBasic).
+// z = etuikkunan etäisyys, hw = etuikkunan puolileveys, w = hytin puolileveys, sill = ikkunan alareuna (2D-kojelaudan takana)
+const CK3={z:.8,hw:.36,w:.5,sill:-.3,top:.34,roof:.36,back:.42,floor:-1.3,post:.045,hatchR:.27,hatchZ:-.02,dashLow:-.62,con:-.62,
+  metal:0x3b424a,dark:0x262a30,frame:0x56606b,floorC:0x1d2024,stripe:0xf0b429,red:0xb3261e,amb:.75,key:.75,fill:.35};
+// Pilotin nivelpisteet (silmästä): lantio, polvi, nilkka, olkapää, kyynär, ranne (x = oikea puoli, peilataan vasemmalle)
+const PILOT={hip:[.1,-.76,.03],knee:[.11,-.73,-.52],ankle:[.12,-1.2,-.6],sh:[.2,-.22,.07],elb:[.25,-.57,-.02],wr:[.3,-.5,-.27],
+  suit:0x56603f,suitD:0x444c32,glove:0x18191a,boot:0x1f1d1b,strap:0x2c2c2a,metal:0x9aa0a6};
+const ckScene=new THREE.Scene(), ckCam=new THREE.PerspectiveCamera(70,1,.02,6);
+const cockpit=new THREE.Group(); cockpit.visible=false; ckScene.add(cockpit);
+const ckBox=new THREE.BoxGeometry(1,1,1),ckCyl=new THREE.CylinderGeometry(1,1,1,12),ckBall=new THREE.SphereGeometry(1,12,8);
+// Osaluettelon apu: kappale paikkaan (x,y,z), koko (sx,sy,sz), kierto (ry,rx,rz)
+function ckParts(){
+  const parts=[],_q=new THREE.Quaternion(),_e=new THREE.Euler(0,0,0,'YXZ'),up=new THREE.Vector3(0,1,0),A=new THREE.Vector3(),B=new THREE.Vector3();
+  const add=(geo,x,y,z,sx,sy,sz,color,ry=0,rx=0,rz=0)=>parts.push({geo,color,mat:new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),_q.setFromEuler(_e.set(rx,ry,rz)).clone(),new THREE.Vector3(sx,sy,sz))});
+  // raaja: sylinteri pisteestä a pisteeseen b (säde r), päissä pallonivelet
+  const limb=(a,b,r,color,joints=true)=>{A.fromArray(a);B.fromArray(b);const d=B.clone().sub(A),L=d.length();
+    parts.push({geo:ckCyl,color,mat:new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(up,d.normalize()),new THREE.Vector3(r,L,r))});
+    if(joints)for(const p of [a,b])add(ckBall,p[0],p[1],p[2],r,r,r,color)};
+  return {parts,add,limb};
+}
+// Värit kerrotaan kiinteällä sisävalolla: L1 = suunta etuikkunoiden valoon (eteen-ylös), L2 = heikko täytevalo alhaalta mittareista
+const ckMat=new THREE.MeshBasicMaterial({vertexColors:true,fog:false});
+function ckMesh(parts,parent,seed){
+  let k=0; const m=mergeParts(parts,ckMat,()=>hash(k++,seed));
   const nA=m.geometry.attributes.normal,cA=m.geometry.attributes.color,L1=new THREE.Vector3(.2,.45,-1).normalize(),L2=new THREE.Vector3(0,-1,.2).normalize(),n=new THREE.Vector3();
   for(let i=0;i<nA.count;i++){n.fromBufferAttribute(nA,i);const l=CK3.amb+CK3.key*Math.max(0,n.dot(L1))+CK3.fill*Math.max(0,n.dot(L2));
     cA.setXYZ(i,cA.getX(i)*l,cA.getY(i)*l,cA.getZ(i)*l)}
-  m.castShadow=m.receiveShadow=false; m.layers.set(CK3.layer); m.frustumCulled=false; cockpit.add(m);
+  m.castShadow=m.receiveShadow=false; m.frustumCulled=false; parent.add(m); return m;
+}
+const ckCtl={stick:new THREE.Group(),thr:new THREE.Group(),head:null};   // liikkuvat: ohjaussauva ja kaasuvipu käsineen
+(()=>{
+  const C=CK3,P=PILOT,{parts,add}=ckParts();
+  // seinäpala tasokuvassa pisteestä a pisteeseen b, korkeudelta y0 korkeudelle y1, paksuus t ulospäin (inset siirtää sisään)
+  const seg=(a,b,y0,y1,t,color,inset=0)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx=dz/L,nz=-dx/L;
+    add(ckBox,(a[0]+b[0])/2+nx*(t/2-inset),(y0+y1)/2,(a[1]+b[1])/2+nz*(t/2-inset),L,y1-y0,t,color,Math.atan2(-dz,dx))};
+  const BL=[-C.w,C.back],SL=[-C.w,-(C.z-(C.w-C.hw))],FL=[-C.hw,-C.z],FR=[C.hw,-C.z],SR=[C.w,SL[1]],BR=[C.w,C.back];
+  const wins=[[SL,FL],[FL,FR],[FR,SR]],walls=[[BL,SL],[SR,BR],[BR,BL]];
+  for(const [a,b] of [...wins,...walls])seg(a,b,C.floor,C.sill,.03,C.metal);                    // alaseinät
+  for(const [a,b] of wins){seg(a,b,C.sill-.03,C.sill,.09,C.frame,.06);seg(a,b,C.top-.035,C.top+.01,.06,C.frame,.03);seg(a,b,C.top,C.roof+.01,.03,C.dark)}   // karmit ja otsa
+  for(const [a,b] of walls){seg(a,b,C.sill,C.roof,.03,C.metal);seg(a,b,C.top-.06,C.top-.045,.04,C.dark,.01)}   // umpiseinät ja sauma
+  for(const [p,r] of [[FL,PI/8],[FR,-PI/8],[SL,-PI/8],[SR,PI/8]])add(ckBox,p[0],(C.sill+C.top)/2,p[1],C.post,C.top-C.sill,C.post*1.3,C.frame,r);   // ikkunapilarit
+  add(ckBox,0,C.roof+.01,(C.back-C.z)/2,2*C.w+.06,.02,C.back+C.z,C.dark);                         // katto
+  add(ckBox,0,C.floor,(C.back-C.z)/2,2*C.w,.02,C.back+C.z,C.floorC);                              // lattia
+  add(ckBox,0,(C.sill+C.dashLow)/2,-C.z+.11,2*C.hw+.08,C.sill-C.dashLow,.24,C.metal);             // mittaristo (2D-kojelaudan takana), polvitila alla
+  for(const sd of [-1,1]){add(ckBox,sd*.33,-1.27,-.72,.14,.03,.24,C.dark,0,-.3);                  // polkimet
+    add(ckBox,sd*(C.w-.12),C.con-.01,-.16,.22,.02,.92,C.frame);                                   // sivukonsolit
+    add(ckBox,sd*(C.w-.12),(C.con+C.floor)/2,-.16,.22,C.con-C.floor,.9,C.metal);
+    for(let i=0;i<4;i++){add(ckBox,sd*(C.w-.07),C.con+.008,-.5+i*.17,.07,.015,.05,C.dark);
+      add(ckCyl,sd*(C.w-.07),C.con+.02,-.5+i*.17,.01,.02,.01,[C.stripe,0x4caf50,C.red,0xd9d9d9][i])}
+    add(ckBox,sd*(C.w-.015),(C.sill+C.top)/2,(SL[1]+C.back)/2+.05,.02,.36,.5,0x30363d);          // seinäpaneeli
+    for(let i=0;i<6;i++)add(ckBox,sd*(C.w-.005),C.sill-.07,-.45+i*.1,.02,.035,.05,i%2?C.stripe:0x1a1a1a)}
+  // istuin: pohja, selkänoja (kallistus 10°), niskatuki ja sivutuet; takana sammutin
+  add(ckBox,0,-.89,-.04,.5,.06,.52,0x2e3238); add(ckBox,0,(-.92+C.floor)/2,0,.42,-.92-C.floor,.42,C.dark);
+  add(ckBox,0,-.47,.22,.48,.78,.07,0x2e3238,0,-.17); add(ckBox,0,.0,.21,.26,.2,.07,0x2e3238,0,-.1);
+  for(const sd of [-1,1])add(ckBox,sd*.26,-.5,.2,.04,.66,.12,0x24282d,0,-.17);
+  add(ckCyl,-.4,-.85,.33,.05,.34,.05,C.red); add(ckBox,-.4,-.66,.33,.05,.04,.06,C.dark);
+  // kattoluukku: varoitusraidat, kehysrengas, kansi, käsipyörä, saranat, kahvat ja salpa
+  const hz=C.hatchZ,hy=C.roof,R=C.hatchR;
+  for(let i=0;i<20;i++){const a=i/20*TAU,r=R+.06;add(ckBox,Math.sin(a)*r,hy-.004,hz+Math.cos(a)*r,.09,.008,.04,i%2?C.stripe:0x1a1a1a,a)}
+  for(let i=0;i<24;i++){const a=i/24*TAU,r=R+.015;add(ckBox,Math.sin(a)*r,hy-.016,hz+Math.cos(a)*r,.075,.03,.04,C.frame,a)}
+  add(ckCyl,0,hy-.012,hz,R,.02,R,0x4a5159); add(ckCyl,0,hy-.05,hz,.014,.08,.014,C.frame);
+  for(let i=0;i<12;i++){const a=i/12*TAU;add(ckBox,Math.sin(a)*.085,hy-.09,hz+Math.cos(a)*.085,.048,.018,.018,C.red,a)}
+  for(let i=0;i<3;i++){const a=i/3*TAU;add(ckBox,Math.sin(a)*.042,hy-.09,hz+Math.cos(a)*.042,.009,.011,.085,C.red,a)}
+  for(const sd of [-1,1]){add(ckBox,sd*.1,hy-.025,hz+R+.015,.07,.04,.05,C.dark);
+    add(ckBox,sd*(R+.12),hy-.05,hz,.022,.022,.24,C.frame);add(ckBox,sd*(R+.12),hy-.03,hz-.1,.022,.035,.022,C.frame);add(ckBox,sd*(R+.12),hy-.03,hz+.1,.022,.035,.022,C.frame)}
+  add(ckBox,0,hy-.035,hz-R-.005,.11,.02,.035,C.stripe);
+  ckMesh(parts,cockpit,11);
+  // ----- Pilotti (185 cm, lentohaalari, valjaat, hanskat ja saappaat). Pää on oma osansa, piilossa ohjaamonäkymässä. -----
+  const Q=ckParts(),mir=(p,sd)=>[p[0]*sd,p[1],p[2]];
+  Q.add(ckBox,0,-.75,.06,.38,.15,.25,P.suit);                                                      // lantio
+  Q.add(ckCyl,0,-.44,.05,.19,.5,.12,P.suit);                                                       // vartalo (litistetty sylinteri)
+  Q.add(ckCyl,0,-.25,.06,.21,.08,.13,P.suit); Q.limb([0,-.24,.08],[0,-.06,.09],.055,P.suit,false); // hartiaosa ja kaula
+  for(const sd of [-1,1]){
+    Q.limb(mir(P.hip,sd),mir(P.knee,sd),.082,P.suit); Q.limb(mir(P.knee,sd),mir(P.ankle,sd),.058,P.suitD);
+    Q.add(ckBox,P.ankle[0]*sd,-1.245,-.68,.1,.09,.26,P.boot,0,-.3); Q.limb(mir(P.ankle,sd),[P.ankle[0]*sd,-1.12,-.6],.062,P.boot,false);   // saappaat
+    Q.add(ckBox,(P.hip[0]+.005)*sd,-.71,-.28,.09,.03,.13,P.suitD,0,-.06);                         // reisitasku
+    Q.limb(mir(P.sh,sd),mir(P.elb,sd),.052,P.suit); Q.limb(mir(P.elb,sd),mir(P.wr,sd),.044,P.suit);
+    Q.add(ckBall,P.sh[0]*sd,P.sh[1],P.sh[2],.068,.068,.068,P.suit);
+    Q.add(ckBox,.07*sd,-.38,-.075,.045,.42,.012,P.strap,0,-.05); Q.add(ckBox,.12*sd,-.2,.03,.045,.012,.2,P.strap);   // olkavaljaat
+    Q.add(ckBox,.1*sd,-.69,-.1,.16,.045,.012,P.strap,.25*sd)}                                     // lantiovyö
+  Q.add(ckBox,0,-.62,-.088,.09,.07,.02,P.metal); Q.add(ckBox,.11,-.648,-.33,.12,.01,.18,0xe8e4d8,0,-.03);   // solki ja polvilauta
+  Q.add(ckBox,-.11,-.3,-.075,.08,.025,.01,0x8c7a4a);                                              // nimilappu
+  ckMesh(Q.parts,cockpit,12);
+  // pää: kypärä ja visiiri (näkyy vain ulkopuolisessa testikuvassa)
+  const Hd=ckParts(); Hd.add(ckBall,0,.02,.07,.135,.14,.15,0x5a5e52); Hd.add(ckBox,0,-.01,-.06,.2,.09,.04,0x14181c,0,.2); Hd.add(ckBox,0,-.09,-.02,.1,.05,.08,0x2a2c2a);
+  ckCtl.head=ckMesh(Hd.parts,cockpit,13); ckCtl.head.visible=false;
+  // ohjaussauva oikealla konsolilla, kaasuvipu vasemmalla; nivel konsolin pinnassa, käsi kahvan ympärillä
+  for(const [g,sd] of [[ckCtl.stick,1],[ckCtl.thr,-1]]){const L=ckParts(),gx=P.wr[0]+.01,gz=P.wr[2]-.03;
+    g.position.set(gx*sd,C.con,gz); cockpit.add(g);
+    L.add(ckCyl,0,.005,0,.035,.01,.035,0x15171a);                                                   // suojapalje
+    if(sd>0){L.add(ckCyl,0,.05,0,.011,.1,.011,0x2a2d31);L.add(ckCyl,0,.135,0,.022,.09,.025,0x1c1e21);L.add(ckBox,0,.185,-.012,.018,.012,.014,C.red)}   // sauva, kahva, laukaisin
+    else{L.add(ckBox,0,.05,0,.02,.1,.02,0x2a2d31);L.add(ckBox,0,.125,-.005,.045,.05,.07,0x1c1e21)}   // vipu ja kahva
+    L.add(ckBox,-.02*sd,.13,-.005,.04,.075,.085,P.glove); L.add(ckBox,.02*sd,.15,-.02,.03,.03,.06,P.glove);   // käsi ja peukalo
+    ckMesh(L.parts,g,14+sd)}
 })();
+// Sauvan ja vivun asento: sauva kallistuu käännöksen mukaan, kaasuvipu kaasun mukaan (eteen = täysi)
+function updatePilot(p){ckCtl.stick.rotation.z=clamp(p.turnCmd/p.T.turn,-1,1)*.18;ckCtl.thr.rotation.x=-clamp(p.throttle,-.4,1)*.4}
 // Vapaa katselu: pää kääntyy ohjaamon suhteen (ylös näkyy luukku). Palaa eteen, kun katselua ei pidetä.
 // k = hiiren herkkyys suhteessa tähtäykseen, rate = näppäinten nopeus (rad/s), ret = paluun nopeus (1/s)
 const LOOK={yaw:150*PI/180,up:80*PI/180,down:-35*PI/180,k:1.6,rate:2,ret:6};
@@ -1667,7 +1715,7 @@ function updateCamera(dt){
     const sway=Math.sin(p.phase)*WALK.sway*sr, rx=Math.cos(fy), rz=-Math.sin(fy);       // painonsiirto jalalta toiselle
     camera.position.set(p.pos.x+Math.sin(fy)*1.8*s+rx*sway,p.torso.position.y*s+p.pos.y+4*s+CAM.y,p.pos.z+Math.cos(fy)*1.8*s+rz*sway);
     camera.rotation.set(p.pitch+CAM.n*.1+CAM.tilt+rnd(-1,1)*shake*.02,fy+PI+rnd(-1,1)*shake*.02,Math.sin(p.phase)*.01*sr+CAM.lean);
-    cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion);   // ohjaamo seuraa runkoa, pää kääntyy sen sisällä
+    cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion); updatePilot(p);   // ohjaamo seuraa runkoa, pää kääntyy sen sisällä
     if(HEAD.yaw||HEAD.pitch)camera.quaternion.multiply(_hq.setFromEuler(_he.set(HEAD.pitch,HEAD.yaw,0)));
   }else{camera.position.y+=dt*Math.max(0,8-p.deadT*3);camera.rotation.x=approach(camera.rotation.x,-.9,dt*.8)}
   sky.position.copy(camera.position); sunDisc.position.copy(camera.position).addScaledVector(sunDir,2800); sunDisc.lookAt(camera.position);
@@ -1811,7 +1859,7 @@ function drawCockpit(c,blink){
 }
 function resize(){
   W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,2);
-  renderer.setSize(W,H,false); camera.aspect=W/H; camera.updateProjectionMatrix();
+  renderer.setSize(W,H,false); camera.aspect=ckCam.aspect=W/H; camera.updateProjectionMatrix(); ckCam.updateProjectionMatrix();
   hud.width=frame.width=W*DPR; hud.height=frame.height=H*DPR; buildFrame();
   vignette=hx.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.8); vignette.addColorStop(0,'rgba(255,40,20,0)'); vignette.addColorStop(1,'rgba(255,40,20,1)');
   pMat.uniforms.scale.value=H*renderer.getPixelRatio()/(2*Math.tan(camera.fov*PI/360));
@@ -1924,7 +1972,6 @@ function drawHUD(dt){
   while(popups.length&&popups[0].t<=0)popups.shift();
   // Kojelauta (välimuistikehys ja paneelien sisältö) siirtyy katseen mukana; kompassi ja varoitukset pysyvät kypäränäytössä
   dashShift(); if(DASH.on){c.save();c.translate(DASH.x,DASH.y);c.drawImage(frame,0,0,W,H);
-    if(DASH.y<0){c.fillStyle='#16191c';c.fillRect(0,H,W,-DASH.y);c.fillStyle='rgba(0,0,0,.5)';c.fillRect(0,H,W,3)}   // alaspäin katsottaessa kojelaudan alaosa
     drawRadar(c,p,fy,pic,dead); drawEWR(c,p,fy,blink); drawLeftPanel(c,p); drawRightPanel(c,p); drawCockpit(c,blink); c.restore()}
   // Kompassi
   const hd=((-fy*180/PI)%360+360)%360, cw=Math.min(380,W*.4), ty=LY.top+20;
@@ -2224,12 +2271,14 @@ function frameLoop(now){
   updateRain();
   cullChunks(camera.position,scene.fog.far+CHUNK.fogPad);
   renderer.render(scene,camera); rinfo.calls=renderer.info.render.calls; rinfo.tris=renderer.info.render.triangles;   // pääkuva + varjokartta
+  if(cockpit.visible){ckCam.position.copy(camera.position);ckCam.quaternion.copy(camera.quaternion);   // ohjaamo päälle omalla lähitasollaan
+    renderer.autoClear=false;renderer.clearDepth();renderer.render(ckScene,ckCam);renderer.autoClear=true;rinfo.calls+=renderer.info.render.calls}
   if(zoom&&state!=='menu'&&player&&player.alive&&aimOnScreen())renderZoom(); else ZR.w=0;
   drawHUD(dt);
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
 resize(); requestAnimationFrame(frameLoop);
-window.__rp={get ms(){return msVal},rinfo,head:HEAD,BINDS,CM,flares,cans,cockpit,burstChaff,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+window.__rp={get ms(){return msVal},rinfo,renderer,head:HEAD,BINDS,CM,flares,cans,cockpit,ckCtl,ckCam,ckScene,burstChaff,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>

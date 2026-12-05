@@ -512,10 +512,18 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 
 ## Ohjaamo 3D:nä, vapaa katselu, omat ohjaimet ja uudet vastatoimet (v0.6)
 
-- **3D-ohjaamo**: kapea etuikkuna työntyy eteen, sivuikkunat ovat 45° kulmassa ja sivuseinissä on kapeat ikkunat takaviistoon. Katossa on kulkuluukku (varoitusraidat, käsipyörä, saranat ja kahvat). Lisäksi sivukonsolit kytkimineen, takaseinässä sammutin. Kaikki on yksi yhdistetty verkko eli yksi piirtokutsu. Valaistus on leivottu värikärkiin (ei valolähteitä). Ohjaamo on omalla kerroksellaan, joten zoom- ja lämpökamera eivät näe sitä. 2D-pilarit ja yläpalkki poistettu.
+- **3D-ohjaamo**: kapea etuikkuna työntyy eteen, sivuikkunat ovat 45° kulmassa (sivuseinien takaikkunat poistettiin v0.6.1:ssä turhina). Katossa on kulkuluukku (varoitusraidat, käsipyörä, saranat ja kahvat). Lisäksi sivukonsolit kytkimineen, takaseinässä sammutin. Kaikki on yksi yhdistetty verkko eli yksi piirtokutsu. Valaistus on leivottu värikärkiin (ei valolähteitä). Ohjaamo on omalla kerroksellaan, joten zoom- ja lämpökamera eivät näe sitä. 2D-pilarit ja yläpalkki poistettu.
 - **Vapaa katselu**: pidä keskinappia tai vasenta Altia ja liikuta hiirtä, tai käytä nuolinäppäimiä. Sivuille 150°, ylös 80°, alas 35°. Katse palaa eteen, kun nappi vapautetaan. Kojelaudan 2D-mittaristo siirtyy katseen mukana (ohjaamoon kiinnitetyn pisteen projektio). Kompassi ja varoitukset pysyvät kypäränäytössä. Tähtäin ja zoom-ikkuna piiloutuvat, kun tähtäyspiste ei ole ruudulla.
 - **Omat ohjaimet**: Controls valikosta ja taukoruudusta. Jokaiselle toiminnolle voi asettaa kaksi näppäintä, hiiren napin tai rullan (rulla vain painallustoiminnoille). Jo käytössä oleva näppäin vaihtaa paikkaa. Asetukset tallentuvat selaimeen. Valikon ohjeet ja HUDin näppäinmerkinnät luetaan sidonnoista.
 - **Vastatoimet**: soihtuja 60 ja silppua 100. Jokainen painallus laukaisee kaksi, vuorotellen vasemmalle ja oikealle.
   - Soihdut lentävät kaarena 135° torson suunnasta (takaviistoon) noin 2,5 × mechin korkeuteen (~41 m). Ne palavat 5,5 s, jättävät valkoisen savuvanan ja ovat lämpökameralle kuumia. Harhautettu IR-ohjus seuraa liikkuvaa soihtua.
   - Silppukranaatit lentävät etuviistoon (±45°) ja aukeavat lakipisteessä noin 3 × mechin korkeudessa pamauksella. Kimaltavat alumiinisuikaleet leijuvat hitaasti alas (~2 m/s, noin 18 s). Tutkaohjukset ja lukitukset harhautuvat vasta, kun pilvi aukeaa.
 - Kehysaika ennallaan: 2,8 → 3,0 ms ohjelmistorenderöinnissä, piirtokutsuja +1.
+
+## Ohjaamo pilotin mittoihin ja pilotin malli (v0.6.1)
+
+- Ohjaamo on mitoitettu 185 cm pitkälle, normaalivartaloiselle pilotille hävittäjän ohjaamon kokoiseksi: hytti 1,0 m leveä, katto 0,36 m silmän yläpuolella ja etuikkuna 0,8 m silmästä (±24°). Sivuikkunat ovat 45° kulmassa, muut seinät umpinaiset. Takaikkunat poistettu: omia soihtuja ja silppua ei tarvitse nähdä, muiden laukaisemat näkyvät edestä.
+- Mitoituksen pohjana istuva silmäkorkeus 0,84 m, hartioiden leveys 0,50 m, kyynär 0,24 m istuimesta, lantiosta polveen 0,63 m ja sääri 0,50 m. Istuimessa on 10° selkänojan kallistus ja niskatuki, polkimet ovat lattialla, polvitila mittariston alla.
+- Pilotin 3D-malli: lentohaalari, olka- ja lantiovaljaat soljen kanssa, polvilauta, reisitasku, nimilappu, hanskat ja saappaat. Pää ja kypärä visiireineen ovat omana osanaan ja piilossa ohjaamonäkymässä (kamera = pilotin silmät).
+- Oikea käsi on ohjaussauvalla oikealla konsolilla, vasen kaasuvivulla vasemmalla. Sauva kallistuu käännöksen mukaan ja kaasuvipu liikkuu kaasun mukaan.
+- Seinät ovat nyt alle 0,5 m päässä silmästä, joten ohjaamo piirretään omana kohtauksenaan omalla kameralla (lähitaso 2 cm) syvyyspuskurin tyhjennyksen jälkeen. Pääkameran lähitaso ja syvyystarkkuus pysyvät ennallaan. Piirtokutsuja on +4 (ohjaamo, pilotti, sauva, vipu), kehysaika ennallaan (~2,5–3 ms).
