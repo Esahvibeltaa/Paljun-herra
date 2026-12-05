@@ -37,6 +37,14 @@ button.alt{background:#2f363e;color:var(--ink)}
 .binds{display:grid;grid-template-columns:1fr auto auto;gap:4px 8px;align-items:center;font-size:15px;margin:0 0 8px}
 .binds h3{grid-column:1/-1;margin:12px 0 2px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
 button.slot{font:600 14px "Chakra Petch",system-ui;min-width:96px;min-height:32px;padding:4px 10px;background:#262c33;color:var(--ink);border:1px solid #3a424c;clip-path:none}
+h3.lbl{margin:0 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+.ops{list-style:none;padding:0;margin:0 0 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+.ops li{padding:6px 10px;background:#22282f;border-left:4px solid #3a424c;font-size:14px;cursor:default}.ops li.done{border-color:var(--hud);color:#9fb3ad}
+.ops li.next{border-color:var(--acc);background:#2a2f26}.ops li.lock{color:#5f5a52}.ops li.sel{outline:2px solid var(--acc)}.ops li[data-k]{cursor:pointer}
+.brief{background:#14171b;border:1px solid #3a424c;padding:12px 14px;margin:0 0 14px;font-size:15px}.brief b{color:var(--acc)}.brief ul{margin:6px 0 0;padding-left:18px;color:#b9b2a5;font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin:0 0 6px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid #2a3036;font-size:14px}.item small{display:block;color:#8e877b}
+.item .dead{color:#ff7a5c}.money{color:var(--acc);font-weight:700}
 button.slot:hover{border-color:var(--hud)}button.slot.wait{background:var(--hud);color:#12161a}
 </style>
 </head>
@@ -46,6 +54,9 @@ button.slot:hover{border-color:var(--hud)}button.slot.wait{background:var(--hud)
 <div class="ov" id="menu"><div class="card">
   <h1>TYÖTTÖMÄT RELLESTÄÄ</h1>
   <p class="sub">You pilot a Warden battle mech from the cockpit. See first, stay unseen. Three wingmen follow your orders, most of the time.</p>
+  <div class="row" style="margin:0 0 6px"><button id="campBtn">Campaign: Severance Package</button></div>
+  <p class="sub" style="margin:0 0 16px">Six operations against Vartio Corp. Pay, repairs and fallen wingmen carry over.</p>
+  <h3 class="lbl">Single missions</h3>
   <div class="mis">
     <div><button id="startRecon">Recon: Silent Eye</button><p>Sneak over the ridge, identify four hostiles and come back. An alarm makes for a long evening.</p></div>
     <div><button id="start">Defense: Hold the Valley</button><p>Three assault waves. Retreat is allowed, but nobody writes songs about it.</p></div>
@@ -62,6 +73,14 @@ button.slot:hover{border-color:var(--hud)}button.slot.wait{background:var(--hud)
   <h2>Controls</h2><p class="sub">Click a slot, then press a key, mouse button or the wheel. A key already in use swaps places. Saved in this browser.</p>
   <div class="binds" id="binds"></div><p class="note" id="bindNote" aria-live="polite"></p>
   <div class="row"><button id="bindBack">Back</button><button id="bindReset" class="alt">Reset defaults</button></div>
+</div></div>
+<div class="ov" id="camp" hidden><div class="card wide">
+  <h2>Severance Package</h2><p class="sub" id="campSub"></p>
+  <ol class="ops" id="campOps"></ol>
+  <div class="brief" id="campBrief"></div>
+  <div class="cols"><div><h3 class="lbl">Lance</h3><div id="campWing"></div></div><div><h3 class="lbl">Workshop</h3><div id="campShop"></div></div></div>
+  <p class="note" id="campNote" aria-live="polite"></p>
+  <div class="row"><button id="campGo">Launch</button><button id="campBack" class="alt">Main menu</button><button id="campReset" class="alt">New campaign</button></div>
 </div></div>
 <div class="ov" id="end" hidden><div class="card">
   <h2 id="endTitle"></h2><div id="stats"></div>
@@ -201,6 +220,42 @@ const MISSIONS={
     intro:'Welcome to Kaamos Ridge. The enemy is hunting you. Hold the valley, and stay invisible for as long as it pays.',
     obj:[{kind:'waves',text:'Repel all waves'},{kind:'wingmen',bonus:true,text:'All wingmen survive'}]}
 };
+// Kampanja "Severance Package": konkurssiin menneen Kaamos Defencen lentäjät saivat erorahan sijaan robottinsa ja kädenpuristuksen.
+// Tavoitelajit: destroy = n rakennusta lähimpänä pistettä at, hvt = nimetty kohde (ryhmän hvt), all = kaikki viholliset.
+// reward = palkkio voitosta, brief = tarina kampanjaruudulla. Tehtävä ilman poistumistavoitetta päättyy, kun päätavoitteet on tehty.
+const CAMPAIGN=['c1','c2','c3','c4','c5','c6'];
+Object.assign(MISSIONS,{
+  c1:{name:'Severance Package',kind:'Recon',start:[0,-470],exfil:[0,-500],alert:0,reward:2000,
+    brief:'Kaamos Defence went bankrupt on a Tuesday. Instead of severance pay, the board handed us our mechs and a sincere handshake. Vartio Corp bought the debt and wants the mechs back. Before anyone gets repossessed, we want to know what they brought. Look, count, leave.',
+    intro:'Command here, or what is left of it. Identify three of their mechs and come home. Nobody is paying for ammunition today.',
+    groups:[{types:['hukka','hukka'],route:[[-300,-60],[260,-30],[320,200],[-260,170]]},{types:['karhu'],post:[60,430]}],
+    obj:[{kind:'identify',need:3,text:'Identify 3 enemy mechs'},{kind:'exfil',text:'Return to the extraction zone'},{kind:'undetected',bonus:true,text:'Do not trigger the alarm'}]},
+  c2:{name:'Unpaid Overtime',kind:'Raid',start:[0,-470],exfil:[0,-500],alert:0,reward:3000,
+    brief:'Vartio Corp stores its spare parts in three warehouses north-east of the valley. Those parts used to be ours. We cannot carry them, but we can make sure nobody else uses them either. Accounting calls this a write-off.',
+    intro:'Three warehouses at the depot, north-east. Flatten them and get out. They will notice, buildings are loud when they fall.',
+    groups:[{types:['hukka','hukka'],route:[[60,180],[300,150],[260,330],[80,330]]},{types:['karhu'],post:[210,300]}],
+    obj:[{kind:'destroy',at:[180,260],need:3,text:'Destroy the depot warehouses'},{kind:'exfil',text:'Return to the extraction zone'},{kind:'wingmen',bonus:true,text:'All wingmen survive'}]},
+  c3:{name:'Hostile Takeover',kind:'Defense',start:[0,-60],exfil:[0,-500],alert:2,reward:3500,waves:[['hukka','hukka'],['karhu','hukka','hukka'],['kuiskaaja','karhu','karhu']],
+    brief:'Vartio Corp filed a counter-claim. In mech terms that means three waves of repossession agents walking into our valley. The lawyers say hold the ground. The lawyers are not standing in it.',
+    intro:'Here they come. Hold the valley. Every wreck out there is one less invoice in our mailbox.',
+    obj:[{kind:'waves',text:'Repel all waves'},{kind:'wingmen',bonus:true,text:'All wingmen survive'}]},
+  c4:{name:'Performance Review',kind:'Hunt',start:[0,-470],exfil:[0,-500],alert:0,reward:4000,
+    brief:'The man behind the repossession is Vartio Corp\'s favourite pilot, call sign Auditor. He drives a Giant and reviews other people\'s careers for a living. He is camped in the ruins to the north-west. Time for his annual review.',
+    intro:'Auditor is somewhere around the north-western ruins with escorts. Find him, identify him, end his career. Then come home.',
+    groups:[{types:['jatti','karhu'],post:[-430,330],hvt:'Auditor'},{types:['hukka','kuiskaaja'],route:[[-380,120],[-150,250],[-300,420]]}],
+    obj:[{kind:'hvt',area:[-430,330],text:'Destroy Auditor'},{kind:'exfil',text:'Return to the extraction zone'},{kind:'wingmen',bonus:true,text:'All wingmen survive'}]},
+  c5:{name:'Exit Interview',kind:'Recon',start:[0,-470],exfil:[0,-500],alert:0,reward:4000,
+    brief:'Auditor is gone and Vartio Corp is moving its whole fleet north of the ridge for a final settlement. Before we walk into it, we need the full picture: what, how many and where. Quietly. Nobody likes a loud exit interview.',
+    intro:'Identify five of their mechs and get out unseen if you can. They are jumpy after last time.',
+    groups:[{types:['hukka','hukka'],route:[[-300,-60],[260,-30],[320,200],[-260,170]]},{types:['karhu','kuiskaaja'],route:[[-360,320],[360,340]]},
+            {types:['jatti','karhu'],post:[60,430]},{types:['kuiskaaja'],post:[420,60]}],
+    obj:[{kind:'identify',need:5,text:'Identify 5 enemy mechs'},{kind:'exfil',text:'Return to the extraction zone'},{kind:'undetected',bonus:true,text:'Do not trigger the alarm'}]},
+  c6:{name:'Golden Parachute',kind:'Assault',start:[0,-470],exfil:[0,-500],alert:0,reward:6000,
+    brief:'Vartio Corp\'s field office sits east of the valley. Two buildings, one parking lot full of mechs and a coffee machine that used to be ours. Level the office, scrap the fleet and the debt goes with it. After this we are either rich or legends. Ideally both.',
+    intro:'Field office is east. Destroy both buildings and every mech they have. This is the last invoice, make it count.',
+    groups:[{types:['karhu','hukka'],post:[440,-60]},{types:['jatti','kuiskaaja'],post:[360,-160]},{types:['hukka','hukka'],route:[[150,-250],[450,-250],[450,100],[150,100]]}],
+    obj:[{kind:'destroy',at:[420,-70],need:2,text:'Destroy the field office'},{kind:'all',text:'Destroy all enemy mechs'},{kind:'wingmen',bonus:true,text:'All wingmen survive'}]}
+});
 const OUTCOME={win:'Mission accomplished',retreat:'Withdrawn',lost:'Warden destroyed'};   // muodostelmapaikat (sivu, taakse)
 const ORDERS={attack:'Attack my target',form:'Form up',hold:'Hold position',free:'Weapons free'};
 // Radiolinjat englanniksi (puhutaan ääneen). Huumori kuuluu radioon
@@ -221,7 +276,8 @@ const LINES={
 // Radiopuhe (puhesynteesi): sävelkorkeus, tahti ja toivottu murre lähettäjittäin, jotta jokainen pilotti kuulostaa omaltaan.
 // queue = jonossa odottavien viestien enimmäismäärä, static = taustakohinan voimakkuus puheen aikana
 const VOICE={Kuikka:{pitch:1.35,rate:1.08,lang:['en-US','en-CA']},Ahma:{pitch:1.05,rate:1.22,lang:['en-AU','en-ZA','en-US']},
-  Routa:{pitch:.7,rate:.9,lang:['en-GB','en-IE']},COMMAND:{pitch:.8,rate:.96,lang:['en-GB','en-US']}};
+  Routa:{pitch:.7,rate:.9,lang:['en-GB','en-IE']},Kiiski:{pitch:1.2,rate:1.15,lang:['en-US']},Närhi:{pitch:.95,rate:1.05,lang:['en-GB','en-US']},
+  Sopuli:{pitch:1.5,rate:1.25,lang:['en-AU','en-US']},Kuukkeli:{pitch:.85,rate:1,lang:['en-IE','en-GB']},COMMAND:{pitch:.8,rate:.96,lang:['en-GB','en-US']}};
 const RADIO={queue:2,static:.035,watchdog:9000};
 // Vihollisen äänet (E0–E2) jaetaan robotin tunnisteen mukaan; st = oma kohinataso (siepattu lähetys rätisee enemmän)
 Object.assign(VOICE,{E0:{pitch:.55,rate:.95,lang:['en-GB','en-IE'],st:.06},E1:{pitch:.8,rate:1.05,lang:['en-US','en-CA'],st:.06},E2:{pitch:1,rate:.9,lang:['en-IN','en-ZA','en-AU'],st:.06}});
@@ -1581,6 +1637,7 @@ function popup(txt,col){const l=popups[popups.length-1];if(l&&l.txt===txt&&l.t>1
 let state='menu',wave=-1,waveT=0,waveCleared=false,endT=0,curOrder='free',wingSilent=false,banner='',bannerT=0,gameT=0;
 let mission=MISSIONS.defend,misKey='defend',objs=[],alert=0,sus=0,outcome='',exfilT=0,leftZone=false;
 const stats={kills:0,shots:0,hits:0},idSet=new Set();
+let inCamp=false,wingStart=3,lastPay=null;   // kampanjatehtävä käynnissä, siipimiesten määrä alussa, viimeisin tilitys
 // Poistumisalue: läpikuultava lieriö, luodaan kerran
 const zoneMesh=new THREE.Mesh(new THREE.CylinderGeometry(ALERT.zoneR,ALERT.zoneR,70,32,1,true),new THREE.MeshBasicMaterial({color:0x7dffd8,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}));
 scene.add(zoneMesh);
@@ -1602,21 +1659,26 @@ function newGame(key){
   objs=mission.obj.map(o=>({...o,done:false,failed:false,n:0})); alert=mission.alert; sus=alert>=2?1:0; outcome=''; exfilT=0; leftZone=false;
   const [px,pz]=mission.start;
   player=makeMech('vartija','blue',px,pz,0,'You','#7dffd8'); player.dmgMul=1; player.acc=1; player.torso.visible=false;
-  WING.forEach((w,i)=>{const [sx,sz]=SLOTS[i];const m=makeMech('vartija','blue',px+sx,pz+sz,0,w.name,w.col);m.acc=.7;m.wingEcm=!!w.ecm;m.ecmOn=!!w.ecm});
+  const roster=inCamp?CAMP.wing.filter(w=>w.alive):WING; wingStart=roster.length;
+  roster.forEach((w,i)=>{const [sx,sz]=SLOTS[i];const m=makeMech('vartija','blue',px+sx,pz+sz,0,w.name,w.col);m.acc=w.rookie?CAMPX.rookieAcc:.7;m.wingEcm=!!w.ecm;m.ecmOn=!!w.ecm});
+  if(inCamp)for(const m of mechs)applyUpgrades(m);
   (mission.groups||[]).forEach((g,gi)=>{const p0=g.post||g.route[0];
     g.types.forEach((k,i)=>{const off=[(i-(g.types.length-1)/2)*30,-i*20],x=p0[0]+off[0],z=p0[1]+off[1];
-      const m=makeMech(k,'red',x,z,rnd(TAU),TYPES[k].name,'#ff7a5c');m.ai.off=off;m.ai.route=g.route||null;m.ai.post=g.post?[x,z]:null;m.ai.ri=g.route?1%g.route.length:0;m.call=`${CALLS[gi%CALLS.length]} ${i+1}`;m.lead=i===0})});
+      const m=makeMech(k,'red',x,z,rnd(TAU),TYPES[k].name,'#ff7a5c');m.ai.off=off;m.ai.route=g.route||null;m.ai.post=g.post?[x,z]:null;m.ai.ri=g.route?1%g.route.length:0;m.call=`${CALLS[gi%CALLS.length]} ${i+1}`;m.lead=i===0;
+      if(g.hvt&&i===0){m.hvt=true;m.call=g.hvt}})});
+  // rakennuskohteet: n lähintä rakennusta tavoitteen pisteeseen
+  for(const o of objs)if(o.kind==='destroy')o.targets=BLDS.slice().sort((a,b)=>Math.hypot(a.x-o.at[0],a.z-o.at[1])-Math.hypot(b.x-o.at[0],b.z-o.at[1])).slice(0,o.need);
   const [ex,ez]=mission.exfil; zoneMesh.position.set(ex,hAt(ex,ez)+20,ez);
   banner=`${mission.kind}: ${mission.name}`;bannerT=3;
   say('COMMAND',mission.intro,'#f0b429');
-  setTimeout(()=>state==='play'&&say('Routa','Jammer is on. Stay close and their radars see nothing but snow.',WING[2].col),3000);
+  const jam=wingmen().find(m=>m.wingEcm); if(jam)setTimeout(()=>state==='play'&&jam.alive&&say(jam.name,'Jammer is on. Stay close and their radars see nothing but snow.',jam.col),3000);
 }
 function spawnWave(i){
   let x=0,z=0,n=0;for(const m of mechs)if(m.alive&&m.team==='blue'){x+=m.pos.x;z+=m.pos.z;n++}x/=n||1;z/=n||1;
   const a=rnd(TAU),cx=clamp(x+Math.sin(a)*650,-520,520),cz=clamp(z+Math.cos(a)*650,-520,520);
-  WAVES[i].forEach((k,j)=>{const px=cx+rnd(-60,60),pz=cz+rnd(-60,60),m=makeMech(k,'red',px,pz,angTo({x:px,z:pz},{x,z}),TYPES[k].name,'#ff7a5c');m.call=`${CALLS[i%CALLS.length]} ${j+1}`;m.lead=j===0});
-  banner=`Wave ${i+1}/${WAVES.length}`;bannerT=3;intelT=0;
-  say('COMMAND',`Intel: ${WAVES[i].length} hostiles approaching from the ${compassEN(a)}.`,'#f0b429');
+  const W=mission.waves; W[i].forEach((k,j)=>{const px=cx+rnd(-60,60),pz=cz+rnd(-60,60),m=makeMech(k,'red',px,pz,angTo({x:px,z:pz},{x,z}),TYPES[k].name,'#ff7a5c');m.call=`${CALLS[i%CALLS.length]} ${j+1}`;m.lead=j===0});
+  banner=`Wave ${i+1}/${W.length}`;bannerT=3;intelT=0;
+  say('COMMAND',`Intel: ${W[i].length} hostiles approaching from the ${compassEN(a)}.`,'#f0b429');
 }
 const compassEN=a=>['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round((((-a*180/PI)%360+360)%360)/45)%8];
 function setAlert(a){
@@ -1643,7 +1705,14 @@ function updateObjectives(dt){
       if(idSet.size!==o.n){o.n=idSet.size;popup(`IDENTIFIED ${o.n}/${o.need}`,HC.hud)}
       if(o.n>=o.need){o.done=true;say('COMMAND','That is enough, pictures received. Head for the extraction zone.','#f0b429')}}
     else if(o.kind==='undetected'&&alert>=2)o.failed=true;
-    else if(o.kind==='wingmen'&&wingmen().length<3)o.failed=true;}
+    else if(o.kind==='wingmen'&&wingmen().length<wingStart)o.failed=true;
+    else if(o.kind==='destroy'){const n=o.targets.filter(b=>b.state).length;
+      if(n!==o.n){o.n=n;popup(`TARGETS ${n}/${o.need}`,HC.hud);if(alert<2)setAlert(2);
+        if(n>=o.need){o.done=true;say('COMMAND',CAMPX.lines.destroy,'#f0b429')}}}
+    else if(o.kind==='hvt'){const h=mechs.find(m=>m.hvt);if(h&&!h.alive){o.done=true;say('COMMAND',CAMPX.lines.hvt,'#f0b429')}}
+    else if(o.kind==='all'){const n=mechs.filter(m=>m.team==='red'&&m.alive).length;if(!n){o.done=true}}}
+  // tehtävä ilman poistumista ja aaltoja päättyy, kun päätavoitteet on tehty
+  if(!mission.waves&&!objs.some(o=>o.kind==='exfil')&&primaryDone()&&endT<=0&&!outcome){outcome='win';endT=2.5}
   // Poistuminen: alueelle palaaminen päättää tehtävän; kesken jääneenä se on vetäytyminen
   const [ex,ez]=mission.exfil,dz=Math.hypot(player.pos.x-ex,player.pos.z-ez);
   if(dz>ALERT.zoneR*2)leftZone=true;
@@ -1659,7 +1728,7 @@ function updateGame(dt){
     if(foes===0&&player.alive&&endT<=0){
       if(!waveCleared){waveCleared=true;
         if(wave>=0){
-          if(wave===WAVES.length-1){for(const o of objs)if(o.kind==='waves')o.done=true;outcome='win';endT=2.5;return}
+          if(wave===mission.waves.length-1){for(const o of objs)if(o.kind==='waves')o.done=true;outcome='win';endT=2.5;return}
           for(const m of mechs)if(m.team==='blue'&&m.alive)for(const k of LOCS){const L=m.locs[k];if(!L.dead){L.hp=Math.min(L.max,L.hp+L.max*.3);L.integ=L.integ.map(v=>Math.min(1,v+.3))}}
           say('COMMAND','Wave repelled. Field repairs complete, structure and armor up thirty percent.','#f0b429'); waveT=8;
         }
@@ -1677,11 +1746,13 @@ function finish(res){
   const wing=wingmen().length, won=res==='win';
   for(const o of objs)if(o.bonus&&!o.failed&&won)o.done=true;
   $('endTitle').textContent=`${OUTCOME[res]}`;
-  const li=o=>`<li class="${o.done?'ok':o.bonus&&!o.failed&&!won?'bn':'no'}">${o.done?'✓':'✗'} ${o.text}${o.kind==='identify'?` (${o.n}/${o.need})`:''}${o.bonus?' · bonus':''}</li>`;
+  const li=o=>`<li class="${o.done?'ok':o.bonus&&!o.failed&&!won?'bn':'no'}">${o.done?'✓':'✗'} ${o.text}${o.need?` (${o.n}/${o.need})`:''}${o.bonus?' · bonus':''}</li>`;
   $('stats').innerHTML=`<div style="color:#b9b2a5">${mission.kind}: ${mission.name}</div><ul class="obj">${objs.map(li).join('')}</ul>`+
     `Enemy status at end: <b style="color:${ALERT.cols[alert]}">${ALERT.names[alert]}</b><br>Kills: <b>${stats.kills}</b> · Accuracy: <b>${stats.shots?Math.round(stats.hits/stats.shots*100):0} %</b><br>`+
-    `Wingmen left: <b>${wing}/3</b> · Own structure: <b>${player.alive?structPct(player):0} %</b><br>Time: <b>${Math.floor(gameT/60)}:${String(Math.floor(gameT%60)).padStart(2,'0')}</b><br>`+
-    `<span style="color:#8e877b">${won?(wing===3&&objs.every(o=>o.done)?'Everyone home for sauna. Flawless.':wing<3?'A win, but someone is paying the repair bill.':'Done, but now they know we came to visit.'):res==='retreat'?'A living coward repairs his mech tomorrow.':'The ejection seat worked. That is something.'}</span>`;
+    `Wingmen left: <b>${wing}/${wingStart}</b> · Own structure: <b>${player.alive?structPct(player):0} %</b><br>Time: <b>${Math.floor(gameT/60)}:${String(Math.floor(gameT%60)).padStart(2,'0')}</b><br>`+
+    `<span style="color:#8e877b">${won?(wing===wingStart&&objs.every(o=>o.done)?'Everyone home for sauna. Flawless.':wing<wingStart?'A win, but someone is paying the repair bill.':'Done, but now they know we came to visit.'):res==='retreat'?'A living coward repairs his mech tomorrow.':'The ejection seat worked. That is something.'}</span>`;
+  if(inCamp){campSettle(res,won);$('stats').innerHTML+=payHtml()}
+  $('toMenu').textContent=inCamp?'Campaign':'Main menu';
   $('end').hidden=false;
 }
 
@@ -2113,6 +2184,9 @@ function zoomTarget(c,p,pic){
   const x=ZR.x+(_p.x*.5+.5)*ZR.w,y=ZR.y+(-_p.y*.5+.5)*ZR.h,sz=clamp(2600*ZOOM.mag[zoom]/_a.distanceTo(camera.position)*t.T.s,10,ZR.h*.45);
   const lk=isLocked(p)&&p.lock.t===t; c.strokeStyle=lk?HC.bad:HC.warn;c.lineWidth=2;brackets(c,x,y,sz);
 }
+function objMarker(c,x,y,z,label){_a.set(x,y,z);const s=project(_a);if(!s)return; c.save();
+  c.strokeStyle=c.fillStyle=HC.warn;c.lineWidth=2;diamond(c,s.x,s.y,7);c.stroke();c.font=FONT(12);c.textAlign='center';
+  c.fillText(`${label} ${Math.round(Math.hypot(player.pos.x-x,player.pos.z-z))} m`,s.x,s.y-12); c.restore()}
 function drawHUD(dt){
   const c=hx; c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,W,H);
   if(state==='menu')return;
@@ -2140,6 +2214,10 @@ function drawHUD(dt){
   // Poistumisalue: merkki aina, kun pelaaja on lähtenyt alueelta
   if(leftZone){_a.copy(zoneMesh.position);_a.y+=40;const s=project(_a);if(s){const d=Math.hypot(player.pos.x-_a.x,player.pos.z-_a.z),ok=primaryDone();
     c.strokeStyle=c.fillStyle=ok?HC.hud:HC.dim;c.lineWidth=2;diamond(c,s.x,s.y,8);c.stroke();c.fillText(`${ok?'EXTRACTION':'withdraw'} ${Math.round(d)} m`,s.x,s.y-14)}}
+  // Tehtäväkohteet: tuhottavat rakennukset ja tärkeän kohteen etsintäalue (kunnes se on tunnistettu)
+  for(const o of objs){if(o.done)continue;
+    if(o.kind==='destroy')for(const b of o.targets)if(!b.state)objMarker(c,b.x,b.y+b.h+6,b.z,'TARGET');
+    if(o.kind==='hvt'&&!mechs.some(m=>m.hvt&&player.ided.has(m)))objMarker(c,o.area[0],hAt(o.area[0],o.area[1])+30,o.area[1],'SEARCH AREA')}
   // Tähtäin ja suuntavaroittimet (tähtäin piiloon, kun katse on käännetty pois tähtäyspisteestä)
   const popY=aimOnScreen()?drawSight(c,p):H*.42;
   if(hurtT>0){c.strokeStyle=`rgba(255,70,40,${hurtT})`;c.lineWidth=6;const a=-hurtDir-PI/2;c.beginPath();c.arc(cx,cy,110,a-.35,a+.35);c.stroke()}
@@ -2188,7 +2266,7 @@ function drawHUD(dt){
   if(WX.rain){c.fillStyle=HC.dim;c.fillText(WX.rain>.75?'heavy rain':'rain',x0+240,y)}
   if(alert<2){c.strokeStyle=HC.dim;c.strokeRect(x0+150,y-10,80,8);c.fillRect(x0+150,y-10,80*sus,8)}
   for(const o of objs){y+=19;c.fillStyle=o.done?HC.hud:o.failed?HC.bad:o.bonus?HC.dim:HC.ink;
-    c.fillText(`${o.done?'✓':o.failed?'✗':'○'} ${o.text}${o.kind==='identify'?` ${o.n}/${o.need}`:''}`,x0,y)}
+    c.fillText(`${o.done?'✓':o.failed?'✗':'○'} ${o.text}${o.need?` ${o.n}/${o.need}`:''}`,x0,y)}
   LY.msgX=x0;LY.msgY=y+28;
   // Kohdetieto (oikea yläkulma)
   const t=p.target,tr=t&&pic.get(t);
@@ -2420,10 +2498,72 @@ $('ctlPause').onclick=()=>showControls('pause');
 renderHelp();
 const centerMouse=()=>{mouse.x=W/2;mouse.y=H*.42};
 document.addEventListener('mouseleave',centerMouse);
-function startMission(key){centerMouse();initAudio();AC&&AC.resume();$('menu').hidden=$('end').hidden=true;newGame(key);state='play';lockPointer()}
-$('start').onclick=()=>startMission('defend');
-$('startRecon').onclick=()=>startMission('recon');
-$('toMenu').onclick=()=>{stopSpeech();$('end').hidden=true;$('menu').hidden=false;state='menu'};
+function startMission(key,camp){if(camp!==undefined)inCamp=camp;centerMouse();initAudio();AC&&AC.resume();$('menu').hidden=$('end').hidden=true;newGame(key);state='play';lockPointer()}
+$('start').onclick=()=>startMission('defend',false);
+$('startRecon').onclick=()=>startMission('recon',false);
+$('toMenu').onclick=()=>{if(inCamp)return showCamp();stopSpeech();$('end').hidden=true;$('menu').hidden=false;state='menu'};
+// ---------- Kampanja ----------
+// Tila tallennetaan selaimeen. next = seuraavan tehtävän indeksi, funds = rahat, wing = siipimiehet (kaatunut pysyy poissa,
+// tilalle voi palkata alokkaan), up = varustetasot. Palkkiot: tehtävän reward voitosta, kill per tuhottu, bonus per sivutavoite.
+const CAMP_STORE='tyottomat.campaign.1';
+const CAMPX={kill:150,bonus:500,hire:1200,rookieAcc:.6,lostFee:800,
+  rookies:[{name:'Kiiski',col:'#9dff8a'},{name:'Närhi',col:'#ff9de0'},{name:'Sopuli',col:'#ffb37d'},{name:'Kuukkeli',col:'#8ab4ff'}],
+  lines:{destroy:'Targets down. Accounting thanks you. Now get out of there.',hvt:'Auditor is down. Consider his review complete.'},
+  end:'Vartio Corp has filed for bankruptcy. Somewhere, a board member is handing out mechs and sincere handshakes. The cooperative is hiring.'};
+// Varusteet koskevat koko osastoa; cost = hinta tasoittain
+const UPG={
+  armor:{name:'Composite plating',desc:'+15 % armor per level',cost:[1500,3000]},
+  cool:{name:'Heat sink retrofit',desc:'+15 % cooling per level',cost:[1200,2400]},
+  cm:{name:'Countermeasure pods',desc:'+50 % flares and chaff',cost:[800]},
+  ammo:{name:'Extended magazines',desc:'+50 % missiles and cannon shells',cost:[1000]}};
+const newCamp=()=>({next:0,funds:0,kills:0,wing:WING.map(w=>({...w,alive:true,rookie:false})),up:{armor:0,cool:0,cm:0,ammo:0}});
+let CAMP=newCamp(),campSel=0;
+try{const c=JSON.parse(localStorage.getItem(CAMP_STORE));if(c&&c.wing)CAMP={...newCamp(),...c,up:{...newCamp().up,...c.up}}}catch(e){}
+const saveCamp=()=>{try{localStorage.setItem(CAMP_STORE,JSON.stringify(CAMP))}catch(e){}};
+function applyUpgrades(m){const u=CAMP.up;
+  if(u.armor)for(const k of LOCS)m.locs[k].armor=m.locs[k].armor.map(v=>v*(1+.15*u.armor));
+  m.coolMul*=1+.15*u.cool;
+  if(u.cm){m.cm.flare=Math.round(m.cm.flare*1.5);m.cm.chaff=Math.round(m.cm.chaff*1.5)}
+  if(u.ammo)for(const g of m.guns)if(g.ammo<Infinity)g.ammo=Math.round(g.ammo*1.5);
+}
+// Tilitys tehtävän lopussa: kaatuneet siipimiehet merkitään, palkkio vain voitosta, pelastusmaksu jos pilotti joutui heittoistuimeen
+function campSettle(res,won){
+  for(const w of CAMP.wing){const m=mechs.find(x=>x.team==='blue'&&x!==player&&x.name===w.name);if(w.alive&&m&&!m.alive)w.alive=false}
+  const i=CAMPAIGN.indexOf(misKey),bonus=won?objs.filter(o=>o.bonus&&o.done).length:0;
+  const pay={reward:won&&i===CAMP.next?mission.reward:0,kills:stats.kills*CAMPX.kill,bonus:bonus*CAMPX.bonus,fee:res==='lost'?-CAMPX.lostFee:0};
+  pay.total=pay.reward+pay.kills+pay.bonus+pay.fee; CAMP.funds=Math.max(0,CAMP.funds+pay.total); CAMP.kills+=stats.kills;
+  if(won&&i===CAMP.next)CAMP.next++; campSel=Math.min(CAMP.next,CAMPAIGN.length-1); lastPay=pay; saveCamp();
+}
+const eur=v=>`${v<0?'−':''}€${Math.abs(v).toLocaleString('en-US')}`;
+function payHtml(){const p=lastPay,row=(t,v)=>v?`${t} <b>${eur(v)}</b><br>`:'';
+  return `<div class="brief" style="margin:12px 0 0">${row('Contract',p.reward)}${row('Kill bonuses',p.kills)}${row('Bonus objectives',p.bonus)}${row('Salvage and ejection seat',p.fee)}`+
+    `Total <span class="money">${eur(p.total)}</span> · Funds <span class="money">${eur(CAMP.funds)}</span>${CAMP.next>=CAMPAIGN.length&&outcome==='win'&&misKey===CAMPAIGN.at(-1)?`<br><br>${CAMPX.end}`:''}</div>`}
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e}
+function renderCamp(){
+  const done=CAMP.next>=CAMPAIGN.length;
+  $('campSub').innerHTML=`Funds <span class="money">${eur(CAMP.funds)}</span> · Operations ${Math.min(CAMP.next,CAMPAIGN.length)}/${CAMPAIGN.length} · Kills ${CAMP.kills}`;
+  const ops=$('campOps');ops.textContent='';
+  CAMPAIGN.forEach((k,i)=>{const st=i<CAMP.next?'done':i===CAMP.next?'next':'lock',li=el('li',`${st}${i===campSel?' sel':''}`,`${i+1}. ${MISSIONS[k].name}${st==='done'?' ✓':''}`);
+    if(st!=='lock'){li.dataset.k=k;li.tabIndex=0;li.onclick=li.onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter')return;campSel=i;renderCamp()}}ops.append(li)});
+  const M=MISSIONS[CAMPAIGN[campSel]];
+  $('campBrief').innerHTML=`<b>${M.kind}: ${M.name}</b>${campSel<CAMP.next?' · replay, no contract fee':` · contract ${eur(M.reward)}`}<br>${M.brief}<ul>${M.obj.map(o=>`<li>${o.text}${o.bonus?' (bonus)':''}</li>`).join('')}</ul>`+(done?`<br>${CAMPX.end}`:'');
+  const wing=$('campWing');wing.textContent='';
+  CAMP.wing.forEach((w,i)=>{const it=el('div','item',`<span><b style="color:${w.col}">${w.name}</b>${w.ecm?' · jammer':''}<small>${w.alive?(w.rookie?'Rookie':'Veteran'):'<span class="dead">Killed in action</span>'}</small></span>`);
+    if(!w.alive){const b=el('button','slot',`Hire ${eur(CAMPX.hire)}`);b.disabled=CAMP.funds<CAMPX.hire;b.onclick=()=>hire(i);it.append(b)}wing.append(it)});
+  const shop=$('campShop');shop.textContent='';
+  for(const [k,u] of Object.entries(UPG)){const lv=CAMP.up[k],max=lv>=u.cost.length,it=el('div','item',`<span>${u.name}${lv?` <b style="color:var(--hud)">${'▮'.repeat(lv)}</b>`:''}<small>${u.desc}</small></span>`);
+    const b=el('button','slot',max?'Installed':eur(u.cost[lv]));b.disabled=max||CAMP.funds<u.cost[lv];b.onclick=()=>buy(k);it.append(b);shop.append(it)}
+  $('campGo').textContent=campSel<CAMP.next?'Replay':'Launch';
+}
+function hire(i){if(CAMP.funds<CAMPX.hire)return;const used=new Set(CAMP.wing.map(w=>w.name)),r=CAMPX.rookies.find(r=>!used.has(r.name))||CAMPX.rookies[0];
+  const ecm=CAMP.wing[i].ecm;CAMP.funds-=CAMPX.hire;CAMP.wing[i]={...r,ecm,alive:true,rookie:true};saveCamp();$('campNote').textContent=`${r.name} signed. Mostly sober.`;renderCamp()}
+function buy(k){const lv=CAMP.up[k],c=UPG[k].cost[lv];if(c==null||CAMP.funds<c)return;CAMP.funds-=c;CAMP.up[k]++;saveCamp();$('campNote').textContent=`${UPG[k].name} installed.`;renderCamp()}
+function showCamp(){stopSpeech();state='menu';for(const id of ['menu','end'])$(id).hidden=true;$('campNote').textContent='';campSel=Math.min(campSel||CAMP.next,CAMPAIGN.length-1);renderCamp();$('camp').hidden=false}
+$('campBtn').onclick=showCamp;
+$('campBack').onclick=()=>{$('camp').hidden=true;$('menu').hidden=false};
+$('campReset').onclick=()=>{if(!confirm('Start a new campaign? Progress and funds are lost.'))return;CAMP=newCamp();campSel=0;saveCamp();renderCamp()};
+$('campGo').onclick=()=>{$('camp').hidden=true;startMission(CAMPAIGN[campSel],true)};
+
 $('resume').onclick=()=>setPause(false);
 $('again').onclick=()=>startMission();
 
@@ -2454,7 +2594,7 @@ function frameLoop(now){
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
 resize(); requestAnimationFrame(frameLoop);
-window.__rp={get ms(){return msVal},TREES,BLDS,damageWorld,worldImpact,burners,markMesh,rinfo,renderer,head:HEAD,BINDS,CM,flares,cans,cockpit,ckCtl,ckCam,ckScene,burstChaff,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+window.__rp={get ms(){return msVal},get CAMP(){return CAMP},finish,showCamp,campSettle,CAMPAIGN,TREES,BLDS,damageWorld,worldImpact,burners,markMesh,rinfo,renderer,head:HEAD,BINDS,CM,flares,cans,cockpit,ckCtl,ckCam,ckScene,burstChaff,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>

@@ -571,3 +571,25 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - **Osumajäljet:** yksi instanssiverkko (enintään 180 jälkeä rengaspuskurissa) maaston normaalin suuntaisena. Koko asekohtaisesti (laser, tykki, ohjus, robotin tuho). Osa ohjus- ja tykkijäljistä savuaa 3–9 s. Jäljet piilotetaan lämpökuvasta.
 - **Vauriot ja kestot:** kaikki säteet, vauriot ja kestot ovat `DESTR`-taulukossa. Tulipalojen hiukkasia ei tuoteta yli 650 m:n päässä. Uusi tehtävä palauttaa maailman (`resetWorld`).
 - **Suorituskyky:** kehysaika ennallaan (noin 3,7 ms SwiftShaderilla, ennen ja jälkeen).
+
+## Kampanja "Severance Package" (v0.8)
+
+- **Tarina:** Kaamos Defence meni konkurssiin, ja lentäjät saivat erorahan sijaan robottinsa. Vartio Corp haluaa ne takaisin.
+- **Tehtävät:** kuusi tehtävää (`CAMPAIGN`, `MISSIONS.c1`–`c6`):
+  1. Severance Package: tiedustelu
+  2. Unpaid Overtime: varastoiskua
+  3. Hostile Takeover: puolustus
+  4. Performance Review: Auditorin metsästys
+  5. Exit Interview: vaativa tiedustelu
+  6. Golden Parachute: hyökkäys
+- **Uudet tavoitelajit:**
+  - `destroy`: n rakennusta lähimpänä pistettä. HUDissa näkyy TARGET-merkki, ja ensimmäinen tuho nostaa hälytyksen.
+  - `hvt`: nimetty kohde. Etsintäalue näkyy, kunnes kohde on tunnistettu.
+  - `all`: kaikki viholliset.
+  - Tehtävä ilman poistumistavoitetta ja aaltoja päättyy, kun päätavoitteet on tehty. Aallot ovat tehtäväkohtaisia (`mission.waves`).
+- **Pysyvä tila** (localStorage `tyottomat.campaign.1`):
+  - **Rahat:** tehtävän palkkio vain ensimmäisestä voitosta, lisäksi tuhotuista vihollisista ja bonustavoitteista. Heittoistuimesta pelastusmaksu.
+  - **Siipimiehet:** kaatunut pysyy poissa, ja tilalle voi palkata alokkaan. Alokas on hieman epätarkempi, ja häirintävastuu siirtyy hänelle.
+  - **Varusteet** (`UPG`) koskevat koko osastoa: panssari, jäähdytys, harhautteet ja ampumatarvikkeet.
+- **Kampanjaruutu:** tehtävälista (tehdyt voi pelata uudelleen), tehtävän tarina ja tavoitteet, osaston kokoonpano ja varustekauppa. Loppuruudussa näkyy tilitys.
+- **Yksittäistehtävät** toimivat kuten ennen.
