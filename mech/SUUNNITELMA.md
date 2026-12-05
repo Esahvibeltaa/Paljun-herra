@@ -509,3 +509,13 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - Säteen osumat (castRay) testataan vain maaston esteisiin (blockMeshes), ei koko näkymään.
 - Keskinäkymä: kolmioita 85,6 k → 28,5 k. Piirtokutsuja tulee enemmän (6 → 60). Shift+F-mittarissa näkyvät nyt myös piirtokutsut ja kolmiot.
 - Jatkoideat: mechien osien yhdistäminen nivelryhmittäin (suurin säästö piirtokutsuissa), kevyemmät ääriviivat, maaston LOD ja helmat, varjokartan säätö ja dynaaminen resoluutio.
+
+## Ohjaamo 3D:nä, vapaa katselu, omat ohjaimet ja uudet vastatoimet (v0.6)
+
+- **3D-ohjaamo**: kapea etuikkuna työntyy eteen, sivuikkunat ovat 45° kulmassa ja sivuseinissä on kapeat ikkunat takaviistoon. Katossa on kulkuluukku (varoitusraidat, käsipyörä, saranat ja kahvat). Lisäksi sivukonsolit kytkimineen, takaseinässä sammutin. Kaikki on yksi yhdistetty verkko eli yksi piirtokutsu. Valaistus on leivottu värikärkiin (ei valolähteitä). Ohjaamo on omalla kerroksellaan, joten zoom- ja lämpökamera eivät näe sitä. 2D-pilarit ja yläpalkki poistettu.
+- **Vapaa katselu**: pidä keskinappia tai vasenta Altia ja liikuta hiirtä, tai käytä nuolinäppäimiä. Sivuille 150°, ylös 80°, alas 35°. Katse palaa eteen, kun nappi vapautetaan. Kojelaudan 2D-mittaristo siirtyy katseen mukana (ohjaamoon kiinnitetyn pisteen projektio). Kompassi ja varoitukset pysyvät kypäränäytössä. Tähtäin ja zoom-ikkuna piiloutuvat, kun tähtäyspiste ei ole ruudulla.
+- **Omat ohjaimet**: Controls valikosta ja taukoruudusta. Jokaiselle toiminnolle voi asettaa kaksi näppäintä, hiiren napin tai rullan (rulla vain painallustoiminnoille). Jo käytössä oleva näppäin vaihtaa paikkaa. Asetukset tallentuvat selaimeen. Valikon ohjeet ja HUDin näppäinmerkinnät luetaan sidonnoista.
+- **Vastatoimet**: soihtuja 60 ja silppua 100. Jokainen painallus laukaisee kaksi, vuorotellen vasemmalle ja oikealle.
+  - Soihdut lentävät kaarena 135° torson suunnasta (takaviistoon) noin 2,5 × mechin korkeuteen (~41 m). Ne palavat 5,5 s, jättävät valkoisen savuvanan ja ovat lämpökameralle kuumia. Harhautettu IR-ohjus seuraa liikkuvaa soihtua.
+  - Silppukranaatit lentävät etuviistoon (±45°) ja aukeavat lakipisteessä noin 3 × mechin korkeudessa pamauksella. Kimaltavat alumiinisuikaleet leijuvat hitaasti alas (~2 m/s, noin 18 s). Tutkaohjukset ja lukitukset harhautuvat vasta, kun pilvi aukeaa.
+- Kehysaika ennallaan: 2,8 → 3,0 ms ohjelmistorenderöinnissä, piirtokutsuja +1.

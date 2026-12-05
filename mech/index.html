@@ -32,6 +32,12 @@ button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
 .mis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0 0 20px}.mis p{margin:6px 0 0;font-size:14px;color:#b9b2a5}
 .obj{list-style:none;padding:0;margin:8px 0}.obj .ok{color:#7dffd8}.obj .no{color:#ff7a5c}.obj .bn{color:#8e877b}
 .row{display:flex;gap:12px;flex-wrap:wrap}
+button.alt{background:#2f363e;color:var(--ink)}
+.card.wide{width:min(760px,100%)}
+.binds{display:grid;grid-template-columns:1fr auto auto;gap:4px 8px;align-items:center;font-size:15px;margin:0 0 8px}
+.binds h3{grid-column:1/-1;margin:12px 0 2px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+button.slot{font:600 14px "Chakra Petch",system-ui;min-width:96px;min-height:32px;padding:4px 10px;background:#262c33;color:var(--ink);border:1px solid #3a424c;clip-path:none}
+button.slot:hover{border-color:var(--hud)}button.slot.wait{background:var(--hud);color:#12161a}
 </style>
 </head>
 <body>
@@ -44,29 +50,18 @@ button:focus-visible{outline:3px solid var(--hud);outline-offset:3px}
     <div><button id="startRecon">Recon: Silent Eye</button><p>Sneak over the ridge, identify four hostiles and come back. An alarm makes for a long evening.</p></div>
     <div><button id="start">Defense: Hold the Valley</button><p>Three assault waves. Retreat is allowed, but nobody writes songs about it.</p></div>
   </div>
-  <div class="keys">
-    <b>W / S</b><span>throttle forward / back (stays set), X stops</span>
-    <b>A / D</b><span>turn legs</span>
-    <b>Mouse</b><span>aim: the weapon gimbal moves ±10°, beyond that the torso turns (360°, ±20° up/down). C centers the torso on the legs</span>
-    <b>V / I</b><span>sight zoom: off → 4× → 8× (zoom also extends optical ID range) / thermal camera in the zoom window (low resolution, rain weakens it, smoke blocks it)</span>
-    <b>Left / right button</b><span>medium laser (hold the aim steady) / autocannon</span>
-    <b>Space / F</b><span>radar missile (needs radar lock) / IR missile (needs heat lock)</span>
-    <b>R</b><span>select target from your own picture</span>
-    <b>Crosshair on target</b><span>optical ID: keep a hostile in the crosshair for a moment (passive, does not reveal you)</span>
-    <b>T / G</b><span>radar active ↔ passive / jamming (ECM)</span>
-    <b>Y · H / J · wheel</b><span>radar sector 360° → 180° → 45° · sector direction left / right</span>
-    <b>Z</b><span>power mode: combat → silent → shutdown → restart</span>
-    <b>Q / E / B / M</b><span>chaff / flares / decoy beacon / multispectral smoke (blocks sight and thermal, barely radar)</span>
-    <b>1 2 3 4 5</b><span>wingmen: attack my target · form up · hold · weapons free · radio silence</span>
-    <b>N</b><span>radio voices on / off</span>
-    <b>F2</b><span>debug view: signatures and detection levels</span>
-    <b>Esc</b><span>pause</span>
-  </div>
+  <div class="row" style="margin:0 0 18px"><button id="ctlMenu" class="alt">Controls</button></div>
+  <div class="keys" id="keyhelp"></div>
   <p class="note">Requires keyboard and mouse. Shift+F shows the frame rate.</p>
 </div></div>
 <div class="ov" id="pause" hidden><div class="card">
   <h2>Paused</h2><p class="sub">Reactor idling. The coffee maker is not.</p>
-  <button id="resume">Resume</button>
+  <div class="row"><button id="resume">Resume</button><button id="ctlPause" class="alt">Controls</button></div>
+</div></div>
+<div class="ov" id="controls" hidden><div class="card wide">
+  <h2>Controls</h2><p class="sub">Click a slot, then press a key, mouse button or the wheel. A key already in use swaps places. Saved in this browser.</p>
+  <div class="binds" id="binds"></div><p class="note" id="bindNote" aria-live="polite"></p>
+  <div class="row"><button id="bindBack">Back</button><button id="bindReset" class="alt">Reset defaults</button></div>
 </div></div>
 <div class="ov" id="end" hidden><div class="card">
   <h2 id="endTitle"></h2><div id="stats"></div>
@@ -176,7 +171,12 @@ const EWR={span:4.5,err0:.45,errMin:.05,tTime:.1,tMove:.035,lost:4,irErr0:.6,irE
 // Lukituksessa keila pysyy kohteessa (STT). side = sivukeilan vuoto, jonka vihollisen ESM kuulee vain läheltä. offStep = suunnan säätöaskel
 const RSCAN={rate:PI,beam:.09,widths:[TAU,PI,PI/4],names:['360°','180°','45°'],side:.1,offStep:PI/12,coastAdd:.3};
 const RESTART=6;                                                     // käynnistysaika sammutuksesta (s)
-const CM={chaff:6,flare:6,decoy:2,smoke:3,chaffP:.7,flareP:.75,decoyT:30};   // vastatoimien määrät ja harhautustodennäköisyydet
+// Vastatoimet: määrät, sarja per painallus ja harhautustodennäköisyydet. Lentoradat mechin korkeuksina (mechH × T.s):
+// soihdut kaartuvat takaviistoon (±135° torson suunnasta) lakikorkeuteen flareApex, silppukranaatit etuviistoon (±45°)
+// ja aukeavat lakipisteessä chaffApex; suikaleet leijuvat alas loppunopeudella stripG/stripDrag.
+const CM={chaff:100,flare:60,decoy:2,smoke:3,salvo:2,chaffP:.7,flareP:.75,decoyT:30,mechH:16.5,launchH:.85,g:9.8,
+  flareApex:2.5,flareAz:3*PI/4,flareRun:1.4,flareBurn:5.5,flareTrail:.03,
+  chaffApex:3,chaffAz:PI/4,chaffRun:3,strips:80,stripV:8,stripG:2.6,stripDrag:1.3,stripLife:18,twinkle:9};
 const PAL={
   blue:{body:0x8f9aa6,accent:0xf0b429,dark:0x353c45,glass:0x1d3b4f,beam:0x7dffd8},
   red:{body:0x9c4232,accent:0xddd3bd,dark:0x2b2220,glass:0x3a0f0c,beam:0xff5533}
@@ -386,16 +386,16 @@ const chunkOf=(x,z)=>chunks[clamp(((z+HALF)/WORLD.size*CHUNK.n)|0,0,CHUNK.n-1)*C
 // ---------- Maaston esineet yhdistettyinä verkoiksi (vähän piirtokutsuja) ----------
 let seed=1337; const srnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const colliders=[]; // {x,z,r}
-function mergeParts(list){
+function mergeParts(list,mat=vcolMat,rand=srnd){
   let n=0; const geos=list.map(p=>{const g=p.geo.index?p.geo.toNonIndexed():p.geo;n+=g.attributes.position.count;return g});
   const pos=new Float32Array(n*3),col=new Float32Array(n*3),v=new THREE.Vector3(),c=new THREE.Color(); let o=0;
   geos.forEach((g,k)=>{const p=g.attributes.position,M=list[k].mat;
     for(let i=0;i<p.count;i++){
-      if(i%3===0){c.set(list[k].color).multiplyScalar(.92+srnd()*.14)} // pinnan sävyvaihtelu
+      if(i%3===0){c.set(list[k].color).multiplyScalar(.92+rand()*.14)} // pinnan sävyvaihtelu
       v.fromBufferAttribute(p,i).applyMatrix4(M); pos[o]=v.x;pos[o+1]=v.y;pos[o+2]=v.z; col[o]=c.r;col[o+1]=c.g;col[o+2]=c.b; o+=3;
     }});
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3)); g.computeVertexNormals();
-  const m=new THREE.Mesh(g,vcolMat); m.castShadow=m.receiveShadow=true; scene.add(m); return m;
+  const m=new THREE.Mesh(g,mat); m.castShadow=m.receiveShadow=true; scene.add(m); return m;
 }
 const mat4=(x,y,z,ry,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ry),new THREE.Vector3(sx,sy??sx,sz??sx));
 function spot(minR,maxSlope){ // satunnainen paikka, joka ei ole liian jyrkkä eikä aloitusalueella
@@ -434,7 +434,7 @@ const COVER=new Float32Array(COVER_N*COVER_N).fill(1);   // näkyvän signaalin 
 // ---------- Hiukkaset: yksi Points-olio, kuusikulmaiset litteät hiutaleet ----------
 const PMAX=2600;
 const P={pos:new Float32Array(PMAX*3),col:new Float32Array(PMAX*3),size:new Float32Array(PMAX),alpha:new Float32Array(PMAX),
-  vel:new Float32Array(PMAX*3),life:new Float32Array(PMAX),max:new Float32Array(PMAX),s0:new Float32Array(PMAX),s1:new Float32Array(PMAX),
+  vel:new Float32Array(PMAX*3),life:new Float32Array(PMAX),max:new Float32Array(PMAX),s0:new Float32Array(PMAX),s1:new Float32Array(PMAX),tw:new Float32Array(PMAX),
   c0:new Float32Array(PMAX*3),c1:new Float32Array(PMAX*3),grav:new Float32Array(PMAX),drag:new Float32Array(PMAX),a0:new Float32Array(PMAX),next:0,live:0};
 const pGeo=new THREE.BufferGeometry();
 pGeo.setAttribute('position',new THREE.BufferAttribute(P.pos,3)); pGeo.setAttribute('pcol',new THREE.BufferAttribute(P.col,3));
@@ -444,10 +444,11 @@ const pMat=new THREE.ShaderMaterial({uniforms:{scale:{value:400}},transparent:tr
   fragmentShader:'varying vec3 vC;varying float vA;void main(){vec2 c=abs(gl_PointCoord-.5);if(vA<=0.||max(c.x*.866+c.y*.5,c.y)>.45)discard;gl_FragColor=vec4(vC,vA);}'});
 const points=new THREE.Points(pGeo,pMat); points.frustumCulled=false; scene.add(points);
 const _c0=new THREE.Color(),_c1=new THREE.Color();
-function emit(x,y,z,vx,vy,vz,life,s0,s1,c0,c1,grav=0,drag=0,a0=1){
+// tw > 0: kimallus (läpinäkyvyys sykkii, esim. kääntyilevät alumiinisuikaleet)
+function emit(x,y,z,vx,vy,vz,life,s0,s1,c0,c1,grav=0,drag=0,a0=1,tw=0){
   const i=P.next; P.next=(i+1)%PMAX; const k=i*3;
   P.pos[k]=x;P.pos[k+1]=y;P.pos[k+2]=z;P.vel[k]=vx;P.vel[k+1]=vy;P.vel[k+2]=vz;
-  P.life[i]=P.max[i]=life;P.s0[i]=s0;P.s1[i]=s1;P.grav[i]=grav;P.drag[i]=drag;P.a0[i]=a0;
+  P.life[i]=P.max[i]=life;P.s0[i]=s0;P.s1[i]=s1;P.grav[i]=grav;P.drag[i]=drag;P.a0[i]=a0;P.tw[i]=tw;
   _c0.set(c0);_c1.set(c1);P.c0[k]=_c0.r;P.c0[k+1]=_c0.g;P.c0[k+2]=_c0.b;P.c1[k]=_c1.r;P.c1[k+1]=_c1.g;P.c1[k+2]=_c1.b;
 }
 function updateParticles(dt){
@@ -458,6 +459,7 @@ function updateParticles(dt){
     P.vel[k]*=dr;P.vel[k+1]=P.vel[k+1]*dr-P.grav[i]*dt;P.vel[k+2]*=dr;
     P.pos[k]+=P.vel[k]*dt;P.pos[k+1]+=P.vel[k+1]*dt;P.pos[k+2]+=P.vel[k+2]*dt;
     P.size[i]=lerp(P.s0[i],P.s1[i],t); P.alpha[i]=P.life[i]>0?(1-t*t)*P.a0[i]:0;
+    if(P.tw[i])P.alpha[i]*=.25+.75*Math.abs(Math.sin(P.life[i]*P.tw[i]+i));
     for(let c=0;c<3;c++)P.col[k+c]=lerp(P.c0[k+c],P.c1[k+c],Math.min(1,t*1.6));
   }
   if(live||P.live){for(const a of ['position','pcol','size','alpha'])pGeo.attributes[a].needsUpdate=true}
@@ -553,6 +555,7 @@ function sfx(kind,pos,vol=1){
   else if(kind==='warn'){env(.14,.09);osc('square',1320,1320,.08)}
   else if(kind==='cannon'){env(.45,.22,.002);noise('lowpass',2200,.2).frequency.exponentialRampToValueAtTime(300,now+.2);osc('square',140,50,.15)}
   else if(kind==='cm'){env(.3,.3,.005);noise('bandpass',3000,.3,2)}
+  else if(kind==='pop'){env(.5,.25,.002);noise('highpass',1400,.2,.7);osc('sine',160,60,.12)}   // silppukranaatin pamaus
   else if(kind==='radio'){env(.08,.12);noise('bandpass',2500,.12,4)}
   else if(kind==='squelch'){env(.1,.18,.003);noise('bandpass',3200,.18,2);osc('square',1800,1800,.04)}
   else if(kind==='ping'){env(.25,.35,.002);osc('sine',2600,1300,.3);osc('triangle',3900,2100,.2)}
@@ -829,7 +832,7 @@ function launchMissiles(m,g,aim,t){
   sfx('missile',m===player?null:m.pos,.9); g.muz.getWorldPosition(_o);
   for(let k=0;k<g.w.count&&g.ammo>0;k++){
     g.ammo--; const M=missiles[misI++%missiles.length];
-    M.on=true;M.m.visible=true;M.m.position.copy(_o);M.owner=m;M.w=g.w;M.guide=guide;M.target=guide?t:null;M.decoy=false;M.trailT=0;M.dist=0;
+    M.on=true;M.m.visible=true;M.m.position.copy(_o);M.owner=m;M.w=g.w;M.guide=guide;M.target=guide?t:null;M.decoy=false;M.decoyF=null;M.trailT=0;M.dist=0;
     M.life=g.w.range/g.w.speed+.8;
     M.vel.subVectors(aim,_o).normalize().add(_v.set(rnd(-.1,.1),rnd(.05,.18),rnd(-.1,.1))).normalize().multiplyScalar(g.w.speed*rnd(.9,1));
   }
@@ -850,7 +853,7 @@ function updateMissiles(dt){
   for(const M of missiles){if(!M.on)continue;
     M.life-=dt; const p=M.m.position;
     let tp=null;
-    if(M.decoy)tp=M.decoyPos; else if(guided(M))tp=tCenter(M.target,_a);
+    if(M.decoy){if(M.decoyF&&M.decoyF.life>0)M.decoyPos.copy(M.decoyF.m.position);tp=M.decoyPos} else if(guided(M))tp=tCenter(M.target,_a);
     if(tp){_d.subVectors(tp,p).normalize();const sp=M.vel.length();_v.copy(M.vel).divideScalar(sp).lerp(_d,Math.min(1,dt*2.4)).normalize();M.vel.copy(_v).multiplyScalar(sp)}
     else M.vel.y-=dt*6;
     p.addScaledVector(M.vel,dt); M.dist+=M.vel.length()*dt; _a.copy(p).add(M.vel); M.m.lookAt(_a);
@@ -870,22 +873,39 @@ function updateMissiles(dt){
 
 // ---------- Vastatoimet ja harhamajakat ----------
 function chaffEff(radar,t){const r=radar&&radar.know.get(t),dop=r&&r.dop!=null?r.dop:.5;return SENS.chaffMin+(1-SENS.chaffMin)*(1-dop)}
+// Ballistinen heitto lakipisteeseen: korkeus apex ja vaakamatka run (mechin korkeuksina), suunta az
+function lobVel(m,az,apex,run,v){
+  const H=CM.mechH*m.T.s,rise=Math.max(2,(apex-CM.launchH)*H),vy=Math.sqrt(2*CM.g*rise),vh=run*H/(vy/CM.g);
+  return v.set(Math.sin(az)*vh,vy,Math.cos(az)*vh);
+}
+function launchPos(m,v){return v.set(m.pos.x,m.pos.y+CM.mechH*m.T.s*CM.launchH,m.pos.z)}
+// Painallus laukaisee sarjan (salvo) vuorotellen vasemmalle ja oikealle; salvo = tämän painalluksen heitteet
+const salvo=[];
 function deployCM(m,kind){
-  if(!m.alive||m.cm[kind]<=0)return false;
-  m.cm[kind]--; center(m,_a);
-  if(kind==='chaff'){
-    for(let i=0;i<26;i++)emit(_a.x,_a.y+3,_a.z,rnd(-12,12),rnd(4,12),rnd(-12,12),rnd(2,3.5),.8,1.2,0xd8dde2,0x9aa3ab,1.5,1.2,.9);
-    // Silppupilvi on lähes paikallaan, joten Doppler-tutka hylkää sen, ellei kohdekin ole välkkeen lovessa
-    for(const M of missiles)if(M.on&&M.target===m&&(M.guide==='radar'||M.guide==='hoj')&&!M.decoy&&rnd()<CM.chaffP*chaffEff(M.owner,m)){M.decoy=true;M.decoyPos.set(_a.x+rnd(-15,15),_a.y+rnd(5,12),_a.z+rnd(-15,15))}
-    for(const o of mechs)if(o.lock.t===m&&rnd()<chaffEff(o,m))o.lock.time=0;
-  }else{
-    for(let i=0;i<10;i++){const vx=rnd(-14,14),vy=rnd(6,16),vz=rnd(-14,14),l=rnd(1.5,2.5);emit(_a.x,_a.y+4,_a.z,vx,vy,vz,l,1.6,.6,0xffffff,0xff9a40,9,.5);
-      if(i%2===0){const F=flares[flareI++%flares.length];F.m.position.set(_a.x,_a.y+4,_a.z);F.vel.set(vx,vy,vz);F.life=l;F.m.visible=true}}
-    for(const M of missiles)if(M.on&&M.target===m&&M.guide==='ir'&&!M.decoy&&rnd()<CM.flareP){M.decoy=true;M.decoyPos.set(_a.x+rnd(-12,12),_a.y+rnd(4,10),_a.z+rnd(-12,12))}
-  }
+  const n=Math.min(CM.salvo,m.cm[kind]); if(!m.alive||n<=0)return false;
+  m.cm[kind]-=n; const fy=m.yaw+m.twist,flare=kind==='flare',sd0=n<CM.salvo&&rnd()<.5?-1:1;
+  for(let i=0;i<n;i++){const az=fy+(i%2?-sd0:sd0)*(flare?CM.flareAz:CM.chaffAz);
+    const pool=flare?flares:cans,S=pool[(flare?flareI++:canI++)%pool.length];
+    launchPos(m,S.m.position); lobVel(m,az+rnd(-.08,.08),flare?CM.flareApex:CM.chaffApex,flare?CM.flareRun:CM.chaffRun,S.vel);
+    S.owner=m;S.life=flare?CM.flareBurn:30;S.trailT=0;S.m.visible=true;
+    emit(S.m.position.x,S.m.position.y,S.m.position.z,S.vel.x*.1,S.vel.y*.1,S.vel.z*.1,.6,1.5,3,0xd8d4cc,0x8a8680,0,1,.6);   // laukaisupuuska
+    salvo[i]=S}
+  // IR-ohjus vaihtaa kirkkaaseen uuteen lämpölähteeseen ja seuraa sitä
+  if(flare)for(const M of missiles)if(M.on&&M.target===m&&M.guide==='ir'&&!M.decoy&&rnd()<CM.flareP){const S=salvo[rnd()*n|0];M.decoy=true;M.decoyF=S;M.decoyPos.copy(S.m.position)}
   sfx('cm',m===player?null:m.pos,.7);
-  if(m===player)popup(kind==='chaff'?'CHAFF':'FLARES',HC.hud);
+  if(m===player)popup(flare?'FLARES':'CHAFF',HC.hud);
   return true;
+}
+// Silppukranaatti aukeaa: pamaus, suikalepilvi ja tutkaohjusten/lukitusten harhautus pilveen
+function burstChaff(C){
+  const p=C.m.position,m=C.owner; C.m.visible=false; flash(p,1.4,.12); sfx('pop',p,.8);
+  for(let i=0;i<6;i++)emit(p.x,p.y,p.z,rnd(-3,3),rnd(-1,2),rnd(-3,3),rnd(1.5,2.5),2,6,0xbdb8ae,0x8c8880,0,1.5,.5);   // ruutisavu
+  for(let i=0;i<CM.strips;i++){_v.set(rnd(-1,1),rnd(-.6,1),rnd(-1,1)).normalize().multiplyScalar(CM.stripV*rnd(.4,1));
+    emit(p.x,p.y,p.z,_v.x,_v.y,_v.z,CM.stripLife*rnd(.7,1.1),.6,.5,hash(i,7)>.5?0xf2f6fa:0xc9d0d6,0x8d969e,CM.stripG,CM.stripDrag,.95,CM.twinkle*rnd(.6,1.4))}
+  if(!m||!m.alive)return;
+  // Silppupilvi on lähes paikallaan, joten Doppler-tutka hylkää sen, ellei kohdekin ole välkkeen lovessa
+  for(const M of missiles)if(M.on&&M.target===m&&(M.guide==='radar'||M.guide==='hoj')&&!M.decoy&&rnd()<CM.chaffP*chaffEff(M.owner,m)){M.decoy=true;M.decoyF=null;M.decoyPos.set(p.x+rnd(-8,8),p.y-rnd(0,8),p.z+rnd(-8,8))}
+  for(const o of mechs)if(o.lock.t===m&&rnd()<chaffEff(o,m))o.lock.time=0;
 }
 const decoyGeo=new THREE.BoxGeometry(1.6,2.4,1.6),decoyMat=new THREE.MeshBasicMaterial({color:0xff3b2f});
 function dropDecoy(m){
@@ -921,17 +941,30 @@ function smokeT(a,b){
     if(h2<r*r)tau+=SMOKE.dens*k*2*Math.sqrt(r*r-h2)}
   return Math.exp(-tau);
 }
-// Soihdut lämpökameraa varten: kuumat pallot, jotka putoavat kuten soihtuhiukkaset
-const flares=Array.from({length:30},()=>{const m=new THREE.Mesh(smokeGeo,vcolMat);m.layers.set(1);m.userData.therm=THERM.flare;m.visible=false;scene.add(m);return {m,vel:new THREE.Vector3(),life:0}});
-let flareI=0;
+// Soihdut: näkyvä kuuma ydin (kerros 0) ja lämpökameralle isompi kuuma pallo (kerros 1). Silppukranaatit: pieni putki.
+const flareCoreMat=new THREE.MeshBasicMaterial({color:0xfff2d0,fog:false}),canGeo=new THREE.CylinderGeometry(.18,.18,.7,6);
+const flares=Array.from({length:24},()=>{const m=new THREE.Mesh(smokeGeo,vcolMat);m.layers.set(1);m.userData.therm=THERM.flare;m.scale.setScalar(1.6);
+  const core=new THREE.Mesh(smokeGeo,flareCoreMat);core.scale.setScalar(.3);core.userData.therm=THERM.flare;m.add(core);m.visible=false;scene.add(m);return {m,core,vel:new THREE.Vector3(),life:0,trailT:0,owner:null}});
+const cans=Array.from({length:12},()=>{const m=new THREE.Mesh(canGeo,toon(0x6b7076));m.visible=false;scene.add(m);return {m,vel:new THREE.Vector3(),life:0,trailT:0,owner:null}});
+let flareI=0,canI=0;
+function updateCM(dt){
+  for(const F of flares){if(!F.m.visible)continue;const p=F.m.position;F.life-=dt;F.vel.y-=CM.g*dt;F.vel.multiplyScalar(1-.08*dt);p.addScaledVector(F.vel,dt);
+    F.core.scale.setScalar(.3*Math.min(1,F.life*2));
+    if((F.trailT-=dt)<=0){F.trailT=CM.flareTrail;   // valkoinen savuvana ja kuumat kipinät
+      emit(p.x,p.y,p.z,rnd(-.4,.4),rnd(0,.6),rnd(-.4,.4),2.2,.8,3.2,0xf4f0e8,0xa9a49c,-.3,.6,.55);
+      emit(p.x,p.y,p.z,F.vel.x*-.05+rnd(-1,1),rnd(-1,1),F.vel.z*-.05+rnd(-1,1),.25,1.2,.4,0xffffff,0xff9a40,2,0)}
+    if(F.life<=0||p.y<hAt(p.x,p.z)){F.m.visible=false;F.life=0}}
+  for(const C of cans){if(!C.m.visible)continue;const p=C.m.position;C.vel.y-=CM.g*dt;p.addScaledVector(C.vel,dt);C.m.rotation.x+=dt*9;
+    if((C.trailT-=dt)<=0){C.trailT=.05;emit(p.x,p.y,p.z,0,0,0,.8,.5,1.4,0xc8c4bc,0x9a968e,0,0,.35)}
+    if(C.vel.y<=0)burstChaff(C)}
+}
 function updateSmoke(dt){
   for(let i=smokes.length-1;i>=0;i--){const S=smokes[i];S.age+=dt;const k=smokeK(S);
     if(S.age>=SMOKE.life){scene.remove(S.mesh);smokes.splice(i,1);continue}
     S.mesh.scale.setScalar(SMOKE.r*(.6+.4*k)*Math.min(1,k*2));
     if((S.emitT-=dt)<=0&&S.age<SMOKE.life-SMOKE.fade*.5){S.emitT=SMOKE.emit;const r=SMOKE.r*.7;
       emit(S.pos.x+rnd(-r,r),S.pos.y+rnd(-r*.6,r*.7),S.pos.z+rnd(-r,r),rnd(-.6,.6),rnd(.2,.8),rnd(-.6,.6),SMOKE.pLife,9,16,0xd9d6cf,0xb8b4ac,0,.3,.85)}}
-  for(const F of flares){if(!F.m.visible)continue;F.life-=dt;F.vel.y-=9*dt;F.vel.multiplyScalar(1-.5*dt);F.m.position.addScaledVector(F.vel,dt);F.m.scale.setScalar(1.6);
-    if(F.life<=0||F.m.position.y<hAt(F.m.position.x,F.m.position.z))F.m.visible=false}
+  updateCM(dt);
 }
 function destroyDecoy(d,shot){
   if(!d.alive)return; d.alive=false; removeFromHit([d.mesh]); scene.remove(d.mesh);
@@ -1241,7 +1274,7 @@ function aiUpdate(m,dt){
   if(ai.cmKind&&(ai.cmT-=dt)<=0){deployCM(m,ai.cmKind);ai.cmKind=null}
 }
 // ---------- Pelaaja ----------
-const keys={},mouse={l:false,r:false,dx:0,dy:0,x:0,y:0};
+const keys={},mouse={dx:0,dy:0,x:0,y:0};   // keys: pohjassa olevat koodit (näppäimet ja Mouse0/1/2)
 let optT=0,optOf=null,optNeed=1,hintLock=false,locked=false,shake=0,hurtDir=0,hurtT=0,showFps=false,wire=false,warnT=0;
 const aimPt=new THREE.Vector3(); let hoverMech=null,zoom=0,aimDist=0,thermal=false;
 // Hiiri siirtää tavoitesuuntaa (aimY/aimP jalkoihin nähden). Torso kääntyy nopeasti vain, kun tavoite on gimbaalin rajan ulkopuolella,
@@ -1292,10 +1325,10 @@ const TH={paint:[],lock:false,msl:[],seen:-1,notch:false,sky:false,detect:false}
 function playerUpdate(dt){
   const p=player; if(!p.alive)return;
   const dead=p.mode==='off'||p.restartT>0;
-  if(keys.KeyW)p.throttle=Math.min(1,p.throttle+dt*.9);
-  if(keys.KeyS)p.throttle=Math.max(-.4,p.throttle-dt*.9);
-  if(keys.KeyX)p.throttle=0;
-  p.turnCmd=((keys.KeyA?1:0)-(keys.KeyD?1:0))*p.T.turn*p.legMul**.5*(dead?0:1);
+  if(held('fwd'))p.throttle=Math.min(1,p.throttle+dt*.9);
+  if(held('back'))p.throttle=Math.max(-.4,p.throttle-dt*.9);
+  if(held('stop'))p.throttle=0;
+  p.turnCmd=((held('left')?1:0)-(held('right')?1:0))*p.T.turn*p.legMul**.5*(dead?0:1);
   const zm=ZOOM.mag[zoom]; let dy=0,dp=0;   // zoomattuna hiiri on tarkempi
   if(locked){dy=-mouse.dx*AIM.sens/zm;dp=-mouse.dy*AIM.sens/zm}
   else{ // ilman hiirilukkoa: hiiren etäisyys keskeltä kääntää
@@ -1304,8 +1337,9 @@ function playerUpdate(dt){
     if(Math.abs(oy)>dz&&mouse.y<H-dashH)dp=-Math.sign(oy)*(Math.abs(oy)-dz)*1.2*dt/zm;
   }
   mouse.dx=mouse.dy=0;
+  const look=held('look'); updateHead(dy*zm,dp*zm,dt,look); if(look)dy=dp=0;   // katselu ei käännä tähtäintä
   if(p.sway){dy+=Math.sin(gameT*1.7)*.005;dp+=Math.sin(gameT*2.3)*.004}   // gyrovaurio heiluttaa tähtäintä
-  aimTurret(p,dy,dp,dt,keys.KeyC);
+  aimTurret(p,dy,dp,dt,held('center'));
   // Tähtäyspiste gimbaalin suunnasta; aseet kohdistuvat siihen
   aimDir(p,_d); const h=castRay(camera.position,_d,1200,p); aimDist=h.mech||h.dist<1200?h.dist:0;
   aimPt.copy(camera.position).addScaledVector(_d,h.dist); hoverMech=h.mech&&h.mech.team!==p.team?h.mech:null;
@@ -1319,8 +1353,7 @@ function playerUpdate(dt){
   // Ohjukset ohjautuvat vain, jos kohde on tähtäimen lähellä (25°)
   let tgt=null; if(p.target){tCenter(p.target,_a);_v.subVectors(_a,camera.position).normalize();if(_v.dot(_d)>.9)tgt=p.target}
   if(!dead)for(const g of p.guns){if(g.dead||g.cd>0||g.burst>0||g.ammo<=0)continue;
-    const want=g.key==='laser'?mouse.l:g.key==='ac'?mouse.r:g.key==='mslR'?keys.Space:keys.KeyF;
-    if(want)fireGun(p,g,aimPt,tgt)}
+    if(held(g.key))fireGun(p,g,aimPt,tgt)}   // aseen avain = toiminnon nimi
   if(ambGain)setAP(ambGain.gain,dead?.015:.04+Math.abs(p.speed)/p.T.speed*.05);
 }
 function updateThreats(dt){
@@ -1375,7 +1408,7 @@ function cycleMode(){
 const wingmen=()=>mechs.filter(m=>m.team==='blue'&&m!==player&&m.alive);
 function command(order){
   const alive=wingmen(); if(!alive.length)return;
-  if(order==='attack'){if(!player.target||!player.target.alive){say('COMPUTER','Select a target first (R).','#ff9b7d');return}orderTarget=player.target}
+  if(order==='attack'){if(!player.target||!player.target.alive){say('COMPUTER',`Select a target first (${K1('target')}).`,'#ff9b7d');return}orderTarget=player.target}
   for(const m of alive){m.ai.order=order;m.ai.t=0;m.ai.hold=m.pos.clone();if(order==='attack')m.target=orderTarget}
   radio(alive[(Math.random()*alive.length)|0],order); curOrder=order;
 }
@@ -1444,7 +1477,7 @@ scene.add(zoneMesh);
 function clearWorld(){
   for(const m of mechs)scene.remove(m.root),m.root.traverse(o=>o.geometry&&o.geometry.dispose());
   for(const d of decoys)scene.remove(d.mesh);
-  for(const S of smokes)scene.remove(S.mesh); smokes.length=0; for(const F of flares)F.m.visible=false;
+  for(const S of smokes)scene.remove(S.mesh); smokes.length=0; for(const F of [...flares,...cans]){F.m.visible=false;F.life=0}
   mechs.length=0;hitList.length=0;PT.rad.clear();PT.ir.clear();decoys.length=0;activeBeams.length=0;PIC.blue.clear();PIC.red.clear();
   for(const M of missiles){M.on=false;M.m.visible=false}
   for(const S of shells){S.on=false;S.mesh.visible=false}
@@ -1455,7 +1488,7 @@ function newGame(key){
   if(key)misKey=key; mission=MISSIONS[misKey];
   setWeather(WX.force!=null?WX.force:rnd()<WX.chance?rnd(WX.min,WX.max):0);
   stopSpeech(); lastETalk=-99; clearWorld(); Object.assign(stats,{kills:0,shots:0,hits:0}); idSet.clear();
-  wave=-1;waveT=5;waveCleared=false;endT=0;hintLock=false;curOrder='free';wingSilent=false;zoom=0;thermal=false;gameT=0;intelT=0;msgs.length=0;popups.length=0;
+  wave=-1;waveT=5;waveCleared=false;endT=0;hintLock=false;curOrder='free';wingSilent=false;zoom=0;thermal=false;HEAD.yaw=HEAD.pitch=0;gameT=0;intelT=0;msgs.length=0;popups.length=0;
   objs=mission.obj.map(o=>({...o,done:false,failed:false,n:0})); alert=mission.alert; sus=alert>=2?1:0; outcome=''; exfilT=0; leftZone=false;
   const [px,pz]=mission.start;
   player=makeMech('vartija','blue',px,pz,0,'You','#7dffd8'); player.dmgMul=1; player.acc=1; player.torso.visible=false;
@@ -1542,11 +1575,88 @@ function finish(res){
   $('end').hidden=false;
 }
 
+// ---------- Ohjaamo (3D) ----------
+// Kameran ympärillä (paikalliset metrit, -z eteen). Etuikkuna on kapea ja työntyy eteen, sivuikkunat 45° kulmassa,
+// sivuseinissä ikkunat takaviistoon, takaseinä umpinainen, katossa kulkuluukku. Oma kerros 2: zoom- ja lämpökamera eivät näe sitä.
+// z = etuikkunan etäisyys, hw = etuikkunan puolileveys, w = hytin puolileveys, sill = ikkunan alareuna (kojelaudan taakse)
+const CK3={z:1.05,hw:.52,w:1.05,sideWin:.3,sill:-.4,top:.62,roof:.84,back:.95,floor:-1.15,post:.075,hatchR:.34,hatchZ:.12,
+  metal:0x3b424a,dark:0x262a30,frame:0x56606b,floorC:0x1d2024,stripe:0xf0b429,red:0xb3261e,layer:2,amb:.75,key:.75,fill:.35};   // amb/key/fill = leivotun valon osuudet
+const cockpit=new THREE.Group(); cockpit.visible=false; scene.add(cockpit); camera.layers.enable(CK3.layer);
+(()=>{
+  const C=CK3,parts=[],box=new THREE.BoxGeometry(1,1,1),cyl=new THREE.CylinderGeometry(1,1,1,16),_q=new THREE.Quaternion(),_e=new THREE.Euler(0,0,0,'YXZ');
+  const add=(geo,x,y,z,sx,sy,sz,color,ry=0,rx=0)=>parts.push({geo,color,mat:new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),_q.setFromEuler(_e.set(rx,ry,0)).clone(),new THREE.Vector3(sx,sy,sz))});
+  // seinäpala tasokuvassa pisteestä a pisteeseen b, korkeudelta y0 korkeudelle y1, paksuus t siirrettynä ulospäin
+  const seg=(a,b,y0,y1,t,color,inset=0)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx=dz/L,nz=-dx/L;   // normaali ulos (kiertosuunta myötäpäivään)
+    add(box,(a[0]+b[0])/2+nx*(t/2-inset),(y0+y1)/2,(a[1]+b[1])/2+nz*(t/2-inset),L,y1-y0,t,color,Math.atan2(-dz,dx))};
+  const BL=[-C.w,C.back],SL=[-C.w,-(C.z-(C.w-C.hw))],FL=[-C.hw,-C.z],FR=[C.hw,-C.z],SR=[C.w,SL[1]],BR=[C.w,C.back];
+  const BW=[-C.w,C.sideWin],BWR=[C.w,C.sideWin];   // sivuikkunan takareuna: sivuikkunoista näkee takaviistoon (soihdut)
+  const wins=[[BW,SL],[SL,FL],[FL,FR],[FR,SR],[SR,BWR]],walls=[[BL,BW],[BWR,BR],[BR,BL]];
+  for(const [a,b] of [...wins,...walls])seg(a,b,C.floor,C.sill,.05,C.metal);                    // alaseinät
+  for(const [a,b] of wins){seg(a,b,C.sill-.05,C.sill,.16,C.frame,.12);seg(a,b,C.top-.06,C.top+.02,.12,C.frame,.06);   // ikkunan alakarmi ja yläpalkki
+    seg(a,b,C.top,C.roof,.05,C.dark)}                                                             // ikkunan yläpuolinen otsa
+  for(const [a,b] of walls){seg(a,b,C.sill,C.roof,.05,C.metal);
+    for(const y of [C.sill+.25,C.top-.05])seg(a,b,y,y+.025,.07,C.dark,.02)}                       // umpiseinät ja paneelisaumat
+  for(const [p,r] of [[FL,PI/8],[FR,-PI/8],[SL,-PI/8],[SR,PI/8],[BW,0],[BWR,0]])add(box,p[0],(C.sill+C.top)/2,p[1],C.post,C.top-C.sill,C.post*1.4,C.frame,r);   // ikkunapilarit
+  add(box,0,C.roof,(C.back-C.z)/2,2*C.w+.1,.04,C.back+C.z,C.dark);                                // katto
+  add(box,0,C.floor,(C.back-C.z)/2,2*C.w,.04,C.back+C.z,C.floorC);                                // lattia
+  add(box,0,C.sill-.16,-C.z+.2,2*C.hw,.32,.42,C.metal);                                          // kojelaudan runko (2D-mittariston takana)
+  for(const sd of [-1,1]){add(box,sd*(C.w-.17),C.sill-.12,.15,.3,.05,1.25,C.frame);              // sivukonsolit
+    add(box,sd*(C.w-.17),(C.sill-.12+C.floor)/2,.15,.3,C.sill-.12-C.floor,1.2,C.metal);
+    for(let i=0;i<4;i++){add(box,sd*(C.w-.17),C.sill-.085,-.3+i*.24,.12,.03,.08,C.dark);
+      add(cyl,sd*(C.w-.12),C.sill-.07,-.3+i*.24,.018,.03,.018,[C.stripe,0x4caf50,C.red,0xd9d9d9][i])}}   // kytkinrivit ja nupit
+  // takaseinä: huoltopaneeli ja sammutin
+  add(box,0,(C.sill+C.top)/2,C.back-.03,.8,.5,.02,C.dark); add(cyl,-.78,C.sill+.1,C.back-.12,.07,.45,.07,C.red); add(box,-.78,C.sill-.16,C.back-.12,.1,.05,.1,C.dark);
+  // kattoluukku: kehys, varoitusraidat, kansi, käsipyörä ja saranat
+  const hz=C.hatchZ,hy=C.roof-.02;
+  for(let i=0;i<20;i++){const a=i/20*TAU,r=C.hatchR+.09;add(box,Math.sin(a)*r,hy-.005,hz+Math.cos(a)*r,.11,.012,.06,i%2?C.stripe:0x1a1a1a,a)}
+  for(let i=0;i<24;i++){const a=i/24*TAU,r=C.hatchR+.02;add(box,Math.sin(a)*r,hy-.025,hz+Math.cos(a)*r,.1,.05,.06,C.frame,a)}   // kehysrengas
+  add(cyl,0,hy-.02,hz,C.hatchR,.03,C.hatchR,0x4a5159);
+  add(cyl,0,hy-.08,hz,.02,.12,.02,C.frame);                                                       // akseli
+  for(let i=0;i<12;i++){const a=i/12*TAU;add(box,Math.sin(a)*.12,hy-.14,hz+Math.cos(a)*.12,.07,.025,.025,C.red,a)}   // käsipyörä
+  for(let i=0;i<3;i++){const a=i/3*TAU;add(box,Math.sin(a)*.06,hy-.14,hz+Math.cos(a)*.06,.012,.015,.12,C.red,a)}
+  for(const sd of [-1,1]){add(box,sd*.14,hy-.04,hz+C.hatchR+.02,.1,.06,.08,C.dark);               // saranat
+    add(box,sd*(C.hatchR+.2),hy-.07,hz,.03,.03,.34,C.frame);add(box,sd*(C.hatchR+.2),hy-.045,hz-.15,.03,.05,.03,C.frame);add(box,sd*(C.hatchR+.2),hy-.045,hz+.15,.03,.05,.03,C.frame)}   // kahvat
+  add(box,0,hy-.05,hz-C.hatchR-.01,.16,.03,.05,C.stripe);                                         // salpa
+  // sivuseinien paneelit, putki ja varoitusraita
+  for(const sd of [-1,1]){const x=sd*(C.w-.03);
+    add(box,x,(C.sill+C.top)/2+.05,(C.sideWin+C.back)/2,.03,.5,.45,0x30363d);
+    add(cyl,sd*(C.w-.06),C.top+.08,.2,.025,1.4,.025,0x6c747c,0,PI/2);
+    for(let i=0;i<8;i++)add(box,x-sd*.005,C.sill-.1,-.3+i*.12,.03,.05,.06,i%2?C.stripe:0x1a1a1a)}
+  let k=0; const m=mergeParts(parts,new THREE.MeshBasicMaterial({vertexColors:true,fog:false}),()=>hash(k++,11));
+  // Valaistus leivotaan väreihin: ohjaamo kääntyy mechin mukana, joten oma valo pysyy samana eikä vaadi valolähteitä.
+  // L1 = suunta etuikkunoiden valoon (eteen-ylös), L2 = heikko täytevalo alhaalta mittareista.
+  const nA=m.geometry.attributes.normal,cA=m.geometry.attributes.color,L1=new THREE.Vector3(.2,.45,-1).normalize(),L2=new THREE.Vector3(0,-1,.2).normalize(),n=new THREE.Vector3();
+  for(let i=0;i<nA.count;i++){n.fromBufferAttribute(nA,i);const l=CK3.amb+CK3.key*Math.max(0,n.dot(L1))+CK3.fill*Math.max(0,n.dot(L2));
+    cA.setXYZ(i,cA.getX(i)*l,cA.getY(i)*l,cA.getZ(i)*l)}
+  m.castShadow=m.receiveShadow=false; m.layers.set(CK3.layer); m.frustumCulled=false; cockpit.add(m);
+})();
+// Vapaa katselu: pää kääntyy ohjaamon suhteen (ylös näkyy luukku). Palaa eteen, kun katselua ei pidetä.
+// k = hiiren herkkyys suhteessa tähtäykseen, rate = näppäinten nopeus (rad/s), ret = paluun nopeus (1/s)
+const LOOK={yaw:150*PI/180,up:80*PI/180,down:-35*PI/180,k:1.6,rate:2,ret:6};
+const HEAD={yaw:0,pitch:0},_hq=new THREE.Quaternion(),_he=new THREE.Euler(0,0,0,'YXZ');
+function updateHead(dy,dp,dt,mouseLook){
+  const ky=(held('lookL')?1:0)-(held('lookR')?1:0),kp=(held('lookU')?1:0)-(held('lookD')?1:0);
+  if(mouseLook){HEAD.yaw+=dy*LOOK.k;HEAD.pitch+=dp*LOOK.k}
+  HEAD.yaw+=ky*LOOK.rate*dt; HEAD.pitch+=kp*LOOK.rate*dt;
+  if(!mouseLook&&!ky&&!kp){const f=Math.exp(-LOOK.ret*dt);HEAD.yaw=Math.abs(HEAD.yaw)<1e-3?0:HEAD.yaw*f;HEAD.pitch=Math.abs(HEAD.pitch)<1e-3?0:HEAD.pitch*f}
+  HEAD.yaw=clamp(HEAD.yaw,-LOOK.yaw,LOOK.yaw); HEAD.pitch=clamp(HEAD.pitch,LOOK.down,LOOK.up);
+}
+// Kojelaudan 2D-kuva siirtyy katseen mukana: ohjaamoon kiinnitetyn pisteen (kojelaudan yläreunan keskikohta) projektio
+const DASH={x:0,y:0,on:true};
+function dashShift(){
+  DASH.x=DASH.y=0;DASH.on=true; if(!HEAD.yaw&&!HEAD.pitch)return;
+  const f=H/2/Math.tan(camera.fov*PI/360),top=H-dashH;
+  _a.set(0,-(top-H/2)/f,-1).applyMatrix4(cockpit.matrixWorld); const s=project(_a);
+  if(!s||Math.abs(HEAD.yaw)>PI/2){DASH.on=false;return}
+  DASH.x=s.x-W/2;DASH.y=s.y-top;
+}
+
 // ---------- Kamera ----------
 // Ohjaamon jousi: askeleen isku painaa ohjaamoa alas ja nyökäyttää, jousi palauttaa (massan tuntu ilman satunnaisheiluntaa)
 const CAM={y:0,vy:0,n:0,vn:0,tilt:0,lean:0};
 function camKick(k){CAM.vy-=WALK.kick*k;CAM.vn-=WALK.nod*k}
 function updateCamera(dt){
+  cockpit.visible=player.alive&&state!=='menu';
   const p=player,s=p.T.s,fy=p.yaw+p.twist,sr=Math.min(1,Math.abs(p.speed)/12),h=Math.min(dt,.033);
   shake=Math.max(0,shake-dt*2.5);
   CAM.vy+=(-WALK.camK*CAM.y-WALK.camC*CAM.vy)*h; CAM.y+=CAM.vy*h;
@@ -1557,6 +1667,8 @@ function updateCamera(dt){
     const sway=Math.sin(p.phase)*WALK.sway*sr, rx=Math.cos(fy), rz=-Math.sin(fy);       // painonsiirto jalalta toiselle
     camera.position.set(p.pos.x+Math.sin(fy)*1.8*s+rx*sway,p.torso.position.y*s+p.pos.y+4*s+CAM.y,p.pos.z+Math.cos(fy)*1.8*s+rz*sway);
     camera.rotation.set(p.pitch+CAM.n*.1+CAM.tilt+rnd(-1,1)*shake*.02,fy+PI+rnd(-1,1)*shake*.02,Math.sin(p.phase)*.01*sr+CAM.lean);
+    cockpit.position.copy(camera.position); cockpit.quaternion.copy(camera.quaternion);   // ohjaamo seuraa runkoa, pää kääntyy sen sisällä
+    if(HEAD.yaw||HEAD.pitch)camera.quaternion.multiply(_hq.setFromEuler(_he.set(HEAD.pitch,HEAD.yaw,0)));
   }else{camera.position.y+=dt*Math.max(0,8-p.deadT*3);camera.rotation.x=approach(camera.rotation.x,-.9,dt*.8)}
   sky.position.copy(camera.position); sunDisc.position.copy(camera.position).addScaledVector(sunDir,2800); sunDisc.lookAt(camera.position);
   sun.position.copy(p.pos).addScaledVector(sunDir,400); sun.target.position.copy(p.pos);
@@ -1646,14 +1758,7 @@ function metalNoise(c){
 function buildFrame(){ // ohjaamon kehys piirretään vain koon muuttuessa
   const c=fx; c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,W,H); LY.labels=[]; LY.glare=[]; LY.ann=[];
   dashH=clamp(H*CKP.dash,150,240); const top=H-dashH, pw=clamp(W*.07,40,110), tb=clamp(H*.045,18,34), B=CKP;
-  const metal=c.createLinearGradient(0,0,0,H); metal.addColorStop(0,'#2b3036'); metal.addColorStop(1,'#1a1d21');
-  c.fillStyle=metal;
-  for(const sd of [0,1]){const X=x=>sd?W-x:x;c.beginPath();c.moveTo(X(0),0);c.lineTo(X(pw),0);c.lineTo(X(pw*1.8),top);c.lineTo(X(0),top);c.fill();
-    c.strokeStyle='#59626d';c.lineWidth=2;c.beginPath();c.moveTo(X(pw),0);c.lineTo(X(pw*1.8),top);c.stroke();
-    c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=3;c.beginPath();c.moveTo(X(pw-3),0);c.lineTo(X(pw*1.8-3),top);c.stroke();   // pilarin varjoreuna
-    for(let i=1;i<6;i++){const t=i/6;screw(c,X(pw*(.45+.8*t)),top*t,2.5)}c.fillStyle=metal;}
-  c.beginPath();c.moveTo(0,0);c.lineTo(W,0);c.lineTo(W-pw*1.4,tb);c.lineTo(pw*1.4,tb);c.fill();
-  c.strokeStyle='#59626d';c.lineWidth=2;c.beginPath();c.moveTo(pw*1.4,tb);c.lineTo(W-pw*1.4,tb);c.stroke();
+  const metal=c.createLinearGradient(0,top,0,H); metal.addColorStop(0,'#2b3036'); metal.addColorStop(1,'#1a1d21'); c.fillStyle=metal;
   c.beginPath();c.moveTo(0,H);c.lineTo(0,top+22);c.lineTo(pw*1.8,top);c.lineTo(W-pw*1.8,top);c.lineTo(W,top+22);c.lineTo(W,H);c.fill();
   c.save();c.clip();c.fillStyle=metalNoise(c);c.fillRect(0,top,W,dashH);c.restore();   // harjattu pinta kojelaudalle
   c.save();c.beginPath();c.rect(pw*1.8,top,W-pw*3.6,6);c.clip();for(let x=pw*1.8-20;x<W;x+=18){c.fillStyle='#f0b429';c.beginPath();c.moveTo(x,top+6);c.lineTo(x+9,top);c.lineTo(x+18,top);c.lineTo(x+9,top+6);c.fill()}c.restore();
@@ -1721,6 +1826,8 @@ function mechDiagram(c,m,x,y,s){
     if(!L.dead&&s>.8){c.strokeStyle=hpCol(L.integ[0]);c.lineWidth=Math.max(1,s*.8);c.strokeRect(x+dx*s-1.5,y+dy*s-1.5,w*s+3,h*s+3)}}
 }
 const _p=new THREE.Vector3();
+// Tähtäyspiste ruudulla kojelaudan yläpuolella (vapaa katselu voi kääntää sen pois näkyvistä)
+function aimOnScreen(){const s=project(aimPt);return !!s&&s.x>0&&s.x<W&&s.y>0&&s.y<H-dashH+DASH.y}
 function project(v){_p.copy(v).project(camera);return _p.z<1&&_p.z>-1?{x:(_p.x*.5+.5)*W,y:(-_p.y*.5+.5)*H}:null}
 function diamond(c,x,y,r){c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath()}
 function brackets(c,x,y,sz){const k=sz*.35;for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){c.beginPath();c.moveTo(x+sx*sz,y+sy*sz-sy*k);c.lineTo(x+sx*sz,y+sy*sz);c.lineTo(x+sx*sz-sx*k,y+sy*sz);c.stroke()}}
@@ -1809,13 +1916,16 @@ function drawHUD(dt){
   // Poistumisalue: merkki aina, kun pelaaja on lähtenyt alueelta
   if(leftZone){_a.copy(zoneMesh.position);_a.y+=40;const s=project(_a);if(s){const d=Math.hypot(player.pos.x-_a.x,player.pos.z-_a.z),ok=primaryDone();
     c.strokeStyle=c.fillStyle=ok?HC.hud:HC.dim;c.lineWidth=2;diamond(c,s.x,s.y,8);c.stroke();c.fillText(`${ok?'EXTRACTION':'withdraw'} ${Math.round(d)} m`,s.x,s.y-14)}}
-  // Tähtäin ja suuntavaroittimet
-  const popY=drawSight(c,p);
+  // Tähtäin ja suuntavaroittimet (tähtäin piiloon, kun katse on käännetty pois tähtäyspisteestä)
+  const popY=aimOnScreen()?drawSight(c,p):H*.42;
   if(hurtT>0){c.strokeStyle=`rgba(255,70,40,${hurtT})`;c.lineWidth=6;const a=-hurtDir-PI/2;c.beginPath();c.arc(cx,cy,110,a-.35,a+.35);c.stroke()}
   // Osumapalaute
   c.font=FONT(14);c.textAlign='center';popups.forEach((q,i)=>{q.t-=dt;c.globalAlpha=clamp(q.t*2,0,1);c.fillStyle=q.col;c.fillText(q.txt,cx,popY-i*18)});c.globalAlpha=1;
   while(popups.length&&popups[0].t<=0)popups.shift();
-  c.drawImage(frame,0,0,W,H); // ohjaamon kehys välimuistista, paneelien sisältö sen päälle
+  // Kojelauta (välimuistikehys ja paneelien sisältö) siirtyy katseen mukana; kompassi ja varoitukset pysyvät kypäränäytössä
+  dashShift(); if(DASH.on){c.save();c.translate(DASH.x,DASH.y);c.drawImage(frame,0,0,W,H);
+    if(DASH.y<0){c.fillStyle='#16191c';c.fillRect(0,H,W,-DASH.y);c.fillStyle='rgba(0,0,0,.5)';c.fillRect(0,H,W,3)}   // alaspäin katsottaessa kojelaudan alaosa
+    drawRadar(c,p,fy,pic,dead); drawEWR(c,p,fy,blink); drawLeftPanel(c,p); drawRightPanel(c,p); drawCockpit(c,blink); c.restore()}
   // Kompassi
   const hd=((-fy*180/PI)%360+360)%360, cw=Math.min(380,W*.4), ty=LY.top+20;
   c.font=FONT(12);c.textAlign='center';c.fillStyle=HC.hud;c.strokeStyle=HC.hud;c.lineWidth=1;
@@ -1839,22 +1949,17 @@ function drawHUD(dt){
   if(!p.linkOk&&!dead)warns.push(['DATALINK JAMMED',HC.warn]);
   if(p.overheat)warns.push(['OVERHEAT – cooling',HC.bad]);
   else if(p.restartT>0)warns.push([`RESTART ${p.restartT.toFixed(1)} s`,HC.warn]);
-  else if(p.mode==='off')warns.push(['SHUT DOWN – Z restarts',HC.warn]);
+  else if(p.mode==='off')warns.push([`SHUT DOWN – ${K1('mode')} restarts`,HC.warn]);
   else if(p.heat>80&&blink)warns.push(['HEAT CRITICAL',HC.bad]);
   c.font=FONT(18);warns.forEach(([t,col],i)=>{c.fillStyle=col;c.fillText(t,cx,ty+66+i*22)});
   LY.bannerY=ty+66+warns.length*22+(warns.length?30:10);   // tehtävän otsikko varoitusten alle
-  drawRadar(c,p,fy,pic,dead);
-  drawEWR(c,p,fy,blink);
-  drawLeftPanel(c,p);
-  drawRightPanel(c,p);
-  drawCockpit(c,blink);
   // Siipimiehet (vasen yläkulma)
   c.textAlign='left';c.font=FONT(13);let y=LY.top+30;const x0=clamp(W*.11,60,140);
   c.fillStyle=HC.warn;c.fillText(`Order: ${ORDERS[curOrder]}${wingSilent?' · silence':''}`,x0,y);y+=8;
   for(const m of mechs){if(m.team!=='blue'||m===p)continue;y+=22;c.fillStyle=m.alive?m.col:'#666';c.fillText(m.name,x0,y);
     if(m.alive){mechDiagram(c,m,x0+92,y-14,.5);c.fillStyle=HC.ink;c.font=FONT(11);c.fillText((m.target?'engaging':m.ai.inv?'searching':'ready')+(m.ecmOn?' · ECM':'')+(m.linkOk?'':' · no link'),x0+108,y);c.font=FONT(13)}
     else c.fillText('  destroyed',x0+50,y)}
-  c.font=FONT(11);c.fillStyle=HC.dim;c.fillText('1 attack · 2 form up · 3 hold · 4 free · 5 silence',x0,y+22);
+  c.font=FONT(11);c.fillStyle=HC.dim;c.fillText(`${K1('o1')} attack · ${K1('o2')} form up · ${K1('o3')} hold · ${K1('o4')} free · ${K1('silence')} silence`,x0,y+22);
   // Vihollisen tila ja tavoitteet
   y+=50;c.font=FONT(13);c.fillStyle=ALERT.cols[alert];c.fillText(`Enemy: ${ALERT.names[alert]}`,x0,y);
   if(WX.rain){c.fillStyle=HC.dim;c.fillText(WX.rain>.75?'heavy rain':'rain',x0+240,y)}
@@ -1943,7 +2048,6 @@ function drawLeftPanel(c,p){
   c.strokeStyle=HC.dim;c.strokeRect(tx,tyy,12,th);const zero=tyy+th*(1/1.4);c.beginPath();c.moveTo(tx-4,zero);c.lineTo(tx+16,zero);c.stroke();
   c.fillStyle=p.throttle<0?HC.warn:HC.hud;const tv=p.throttle/1.4*th;c.fillRect(tx+2,tv>0?zero-tv:zero,8,Math.abs(tv));
 }
-const GUN_KEY={laser:'LMB',ac:'RMB',mslR:'SPC',mslI:'F'};
 const GUN_ST={radar:'LOCK',hoj:'HOJ',ir:'IR LK'};
 // Asenäyttö: nimi vasemmalla, ammukset ja ohjauksen tila oikealle tasattuna latauspalkin vieressä, lämpöpalkki reunassa
 function drawRightPanel(c,p){
@@ -1953,14 +2057,14 @@ function drawRightPanel(c,p){
     let st='';if(!g.dead&&g.w.kind==='missile'){const gd=guideFor(p,g,tgt);
       st=GUN_ST[gd]||(g.w.guide==='radar'&&tgt&&p.lock.t===tgt?Math.round(p.lock.time/SENS.lockT*100)+'%':'—')}
     c.textAlign='left';c.fillStyle=g.dead?'#555':g.cd>0||g.burst>0?HC.dim:HC.hud;
-    c.fillText(`${GUN_KEY[g.key]} ${Rp.w<250?g.w.short:g.w.name}`,Rp.x+8,y+4);   // kapealla näytöllä lyhyt nimi
+    c.fillText(`${K1(g.key)} ${Rp.w<250?g.w.short:g.w.name}`,Rp.x+8,y+4);   // kapealla näytöllä lyhyt nimi
     if(g.dead){c.textAlign='right';c.fillText('DESTROYED',bx+38,y+4);return}
     c.textAlign='right';c.fillStyle=HC.ink;c.fillText(`${g.ammo<Infinity?g.ammo:''} ${st}`,bx-6,y+4);
     c.fillStyle='#1d3d33';c.fillRect(bx,y-3,38,5);c.fillStyle=g.cd>0?HC.warn:HC.hud;c.fillRect(bx,y-3,38*(1-g.cd/g.w.cool),5)});
   const sy=Rp.y+14+4*lh+4;c.textAlign='left';c.fillStyle=HC.ink;
   c.fillText(`T radar ${radarActive(p)?'ACT':'PASS'}   G ECM ${p.hasEcm?(p.ecmOn?'ON':'off'):'—'}`,Rp.x+8,sy);
-  c.fillText(`Q chaff ${p.cm.chaff}   E flare ${p.cm.flare}`,Rp.x+8,sy+lh);
-  c.fillText(`B decoy ${p.cm.decoy}   M smoke ${p.cm.smoke}`,Rp.x+8,sy+2*lh);
+  c.fillText(`${K1('chaff')} chaff ${p.cm.chaff}   ${K1('flare')} flare ${p.cm.flare}`,Rp.x+8,sy+lh);
+  c.fillText(`${K1('decoy')} decoy ${p.cm.decoy}   ${K1('smoke')} smoke ${p.cm.smoke}`,Rp.x+8,sy+2*lh);
   const hf=clamp(p.heat/100,0,1),hh=Rp.h-24;c.strokeStyle=HC.dim;c.strokeRect(hxp,Rp.y+8,12,hh);
   c.fillStyle=hf>.8?HC.bad:hf>.55?HC.warn:HC.hud;c.fillRect(hxp+2,Rp.y+8+hh*(1-hf),8,hh*hf);
   c.textAlign='center';c.font=FONT(9);c.fillStyle=HC.ink;c.fillText('HEAT',hxp+6,Rp.y+Rp.h-4);
@@ -1984,40 +2088,113 @@ function setWire(on){wire=on;for(const mt of [...matCache.values(),vcolMat,burnt
 
 // ---------- Syöte ----------
 function aimBeam(dir){const p=player;if(p.scanW===0)return;p.scanOff=clamp(p.scanOff+dir*RSCAN.offStep,-PI,PI);popup(`BEAM AZIMUTH ${Math.round(-p.scanOff*180/PI)}°`,HC.hud)}
-addEventListener('wheel',e=>{if(state==='play')aimBeam(e.deltaY<0?1:-1)},{passive:true});
+// Ohjaimet: toiminto → enintään kaksi koodia. Koodi = KeyboardEvent.code, Mouse0/1/2 (vasen/keski/oikea) tai
+// WheelUp/WheelDown (rulla käy vain painallustoiminnoille). Ryhmän otsikko on rivi, jossa on vain nimi.
+const ACTIONS=[['Movement'],
+  ['fwd','Throttle up','KeyW'],['back','Throttle down / reverse','KeyS'],['stop','Stop','KeyX'],['left','Turn legs left','KeyA'],['right','Turn legs right','KeyD'],['center','Center torso on legs','KeyC'],
+  ['View'],
+  ['look','Free look (hold: mouse turns head)','Mouse1','AltLeft'],['lookL','Look left','ArrowLeft'],['lookR','Look right','ArrowRight'],['lookU','Look up','ArrowUp'],['lookD','Look down','ArrowDown'],
+  ['zoom','Sight zoom off / 4× / 8×','KeyV'],['thermal','Thermal camera','KeyI'],
+  ['Weapons'],
+  ['laser','Fire medium laser','Mouse0'],['ac','Fire autocannon','Mouse2'],['mslR','Fire radar missile','Space'],['mslI','Fire IR missile','KeyF'],['target','Select target','KeyR'],
+  ['Sensors and power'],
+  ['radar','Radar active / passive','KeyT'],['ecm','Jammer on / off','KeyG'],['sector','Radar sector 360° / 180° / 45°','KeyY'],['beamL','Radar sector left','KeyH','WheelUp'],['beamR','Radar sector right','KeyJ','WheelDown'],['mode','Power mode','KeyZ'],
+  ['Countermeasures'],
+  ['chaff','Chaff (2 canisters)','KeyQ'],['flare','Flares (2 flares)','KeyE'],['decoy','Decoy beacon','KeyB'],['smoke','Multispectral smoke','KeyM'],
+  ['Wingmen and radio'],
+  ['o1','Attack my target','Digit1'],['o2','Form up','Digit2'],['o3','Hold position','Digit3'],['o4','Weapons free','Digit4'],['silence','Radio silence','Digit5'],['voices','Radio voices on / off','KeyN']];
+const HOLD=new Set(['fwd','back','stop','left','right','center','look','lookL','lookR','lookU','lookD','laser','ac','mslR','mslI']);   // luetaan joka kehys
+const BIND_STORE='rautaparvi.binds.1', BINDS={}, codeAct=new Map();
+function applyBinds(save){
+  codeAct.clear(); for(const id in BINDS)for(const c of BINDS[id])if(c){if(!codeAct.has(c))codeAct.set(c,[]);codeAct.get(c).push(id)}
+  if(save)try{localStorage.setItem(BIND_STORE,JSON.stringify(BINDS))}catch(e){}
+}
+function resetBinds(){for(const [id,label,a=null,b=null] of ACTIONS)if(label)BINDS[id]=[a,b]}
+resetBinds();
+try{const sv=JSON.parse(localStorage.getItem(BIND_STORE)||'{}');for(const id in BINDS)if(Array.isArray(sv[id]))BINDS[id]=[sv[id][0]||null,sv[id][1]||null]}catch(e){}
+applyBinds(false);
+const held=id=>{const b=BINDS[id];return !!(keys[b[0]]||keys[b[1]])};
+const KEYNAME={Mouse0:'LMB',Mouse1:'MMB',Mouse2:'RMB',Mouse3:'Mouse 4',Mouse4:'Mouse 5',WheelUp:'Wheel ↑',WheelDown:'Wheel ↓',Space:'Space',
+  ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',
+  Enter:'Enter',Tab:'Tab',CapsLock:'Caps',Backquote:'§',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Backslash:'\\',Comma:',',Period:'.',Slash:'/'};
+const keyName=c=>KEYNAME[c]||c.replace(/^Key|^Digit/,'').replace(/^Numpad/,'Num ');
+const K=id=>BINDS[id].filter(Boolean).map(keyName).join('/')||'—';   // kaikki sidonnat ohjetekstiin
+const K1=id=>keyName(BINDS[id].find(Boolean)||'—');                  // ensimmäinen sidonta HUDiin
+// Painallustoiminnot (pidettävät luetaan playerUpdate-funktiossa)
+const PRESS={target:()=>pickTarget(),zoom:()=>setZoom((zoom+1)%ZOOM.mag.length),thermal:()=>setThermal(!thermal),smoke:()=>launchSmoke(player),
+  sector:()=>{const p=player;p.scanW=(p.scanW+1)%RSCAN.widths.length;if(p.scanW===0)p.scanOff=0;popup(`RADAR SECTOR ${RSCAN.names[p.scanW]}`,HC.hud)},
+  beamL:()=>aimBeam(1),beamR:()=>aimBeam(-1),
+  voices:()=>{ttsOn=!ttsOn;if(!ttsOn)stopSpeech();popup(ttsOn?'RADIO VOICES ON':'RADIO VOICES OFF',HC.hud)},
+  radar:()=>{const p=player;p.radarOn=!p.radarOn;popup(p.radarOn?'RADAR ACTIVE':'RADAR PASSIVE',HC.hud)},
+  ecm:()=>{const p=player;if(!p.hasEcm||p.mode==='off')return;p.ecmOn=!p.ecmOn;popup(p.ecmOn?'JAMMER ON':'JAMMER OFF',HC.hud)},
+  mode:()=>cycleMode(),chaff:()=>deployCM(player,'chaff'),flare:()=>deployCM(player,'flare'),decoy:()=>dropDecoy(player),
+  o1:()=>command('attack'),o2:()=>command('form'),o3:()=>command('hold'),o4:()=>command('free'),silence:()=>toggleSilence()};
+function press(code){const a=state==='play'&&codeAct.get(code);if(a)for(const id of a)if(PRESS[id])PRESS[id]();return !!a}
+addEventListener('wheel',e=>{press(e.deltaY<0?'WheelUp':'WheelDown')},{passive:true});
 addEventListener('keydown',e=>{
   if(e.code==='KeyF'&&e.shiftKey){showFps=!showFps;return}
   if(e.code==='F2'){e.preventDefault();setWire(!wire);return}
+  if(e.code==='Escape'){if(state==='play'&&!locked)setPause(true);return}
+  if(state==='play'&&codeAct.has(e.code))e.preventDefault();   // esim. välilyönti ja Alt eivät vieritä tai avaa valikkoa
   keys[e.code]=true;
-  if(state!=='play'||e.repeat)return;
-  if(e.code==='Space')e.preventDefault();
-  const p=player;
-  if(e.code==='KeyR')pickTarget();
-  if(e.code==='KeyV')setZoom((zoom+1)%ZOOM.mag.length);
-  if(e.code==='KeyI')setThermal(!thermal);
-  if(e.code==='KeyM')launchSmoke(p);
-  if(e.code==='KeyY'){p.scanW=(p.scanW+1)%RSCAN.widths.length;if(p.scanW===0)p.scanOff=0;popup(`RADAR SECTOR ${RSCAN.names[p.scanW]}`,HC.hud)}
-  if(e.code==='KeyH'||e.code==='KeyJ')aimBeam(e.code==='KeyH'?1:-1);
-  if(e.code==='KeyN'){ttsOn=!ttsOn;if(!ttsOn)stopSpeech();popup(ttsOn?'RADIO VOICES ON':'RADIO VOICES OFF',HC.hud)}
-  if(e.code==='KeyT'){p.radarOn=!p.radarOn;popup(p.radarOn?'RADAR ACTIVE':'RADAR PASSIVE',HC.hud)}
-  if(e.code==='KeyG'&&p.hasEcm&&p.mode!=='off'){p.ecmOn=!p.ecmOn;popup(p.ecmOn?'JAMMER ON':'JAMMER OFF',HC.hud)}
-  if(e.code==='KeyZ')cycleMode();
-  if(e.code==='KeyQ')deployCM(p,'chaff');
-  if(e.code==='KeyE')deployCM(p,'flare');
-  if(e.code==='KeyB')dropDecoy(p);
-  const o={Digit1:'attack',Digit2:'form',Digit3:'hold',Digit4:'free'}[e.code]; if(o)command(o);
-  if(e.code==='Digit5')toggleSilence();
-  if(e.code==='Escape'&&!locked)setPause(true);
+  if(!e.repeat)press(e.code);
 });
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('mousemove',e=>{if(locked){mouse.dx+=e.movementX;mouse.dy+=e.movementY}else{mouse.x=e.clientX;mouse.y=e.clientY}});
-addEventListener('mousedown',e=>{if(state!=='play')return;if(e.button===0)mouse.l=true;if(e.button===2)mouse.r=true;if(!locked)lockPointer()});
-addEventListener('mouseup',e=>{if(e.button===0)mouse.l=false;if(e.button===2)mouse.r=false});
+addEventListener('mousedown',e=>{if(state!=='play')return;const c='Mouse'+e.button;if(e.button===1)e.preventDefault();keys[c]=true;press(c);if(!locked)lockPointer()});
+addEventListener('mouseup',e=>{keys['Mouse'+e.button]=false});
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse.l=mouse.r=false});
+const releaseAll=()=>{for(const k in keys)keys[k]=false};
+addEventListener('blur',releaseAll);
 function lockPointer(){try{const r=renderer.domElement.requestPointerLock();r&&r.catch&&r.catch(()=>{})}catch(e){}}
 document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement===renderer.domElement;if(was&&!locked&&state==='play')setPause(true)});
-function setPause(on){state=on?'pause':'play';if(TTS)on?TTS.pause():TTS.resume();$('pause').hidden=!on;if(!on)lockPointer();mouse.l=mouse.r=false}
+function setPause(on){state=on?'pause':'play';if(TTS)on?TTS.pause():TTS.resume();$('pause').hidden=!on;if(!on)lockPointer();releaseAll()}
+// Ohjeet valikossa sidontojen mukaan
+const HELP=[()=>[`${K('fwd')} / ${K('back')}`,`throttle forward / back (stays set), ${K('stop')} stops`],()=>[`${K('left')} / ${K('right')}`,'turn legs'],
+  ()=>['Mouse',`aim: the weapon gimbal moves ±10°, beyond that the torso turns (360°, ±20° up/down). ${K('center')} centers the torso on the legs`],
+  ()=>[`${K('look')} · ${K('lookL')} ${K('lookR')} ${K('lookU')} ${K('lookD')}`,'look around the cockpit: hold and move the mouse, or use the look keys. The view returns forward when released'],
+  ()=>[`${K('zoom')} / ${K('thermal')}`,'sight zoom: off → 4× → 8× (zoom also extends optical ID range) / thermal camera in the zoom window (low resolution, rain weakens it, smoke blocks it)'],
+  ()=>[`${K('laser')} / ${K('ac')}`,'medium laser (hold the aim steady) / autocannon'],
+  ()=>[`${K('mslR')} / ${K('mslI')}`,'radar missile (needs radar lock) / IR missile (needs heat lock)'],
+  ()=>[K('target'),'select target from your own picture'],
+  ()=>['Crosshair on target','optical ID: keep a hostile in the crosshair for a moment (passive, does not reveal you)'],
+  ()=>[`${K('radar')} / ${K('ecm')}`,'radar active ↔ passive / jamming (ECM)'],
+  ()=>[`${K('sector')} · ${K('beamL')} · ${K('beamR')}`,'radar sector 360° → 180° → 45° · sector direction left / right'],
+  ()=>[K('mode'),'power mode: combat → silent → shutdown → restart'],
+  ()=>[`${K('chaff')} / ${K('flare')}`,'chaff: two canisters burst high in front and the foil drifts down / flares: two burning flares arc high to the rear'],
+  ()=>[`${K('decoy')} / ${K('smoke')}`,'decoy beacon / multispectral smoke (blocks sight and thermal, barely radar)'],
+  ()=>[['o1','o2','o3','o4','silence'].map(K).join(' '),'wingmen: attack my target · form up · hold · weapons free · radio silence'],
+  ()=>[K('voices'),'radio voices on / off'],()=>['F2','debug view: signatures and detection levels'],()=>['Esc','pause']];
+function renderHelp(){const el=$('keyhelp');el.textContent='';for(const h of HELP){const [k,t]=h(),b=document.createElement('b'),sp=document.createElement('span');b.textContent=k;sp.textContent=t;el.append(b,sp)}}
+// Ohjainten muokkaus: napsauta paikkaa ja paina näppäintä, hiiren nappia tai rullaa. Varattu koodi vaihtaa paikkaa.
+let rebind=null,ctlFrom=null;
+function renderBinds(){
+  const el=$('binds');el.textContent='';
+  for(const [id,label] of ACTIONS){
+    if(!label){const h=document.createElement('h3');h.textContent=id;el.append(h);continue}
+    const sp=document.createElement('span');sp.textContent=label;el.append(sp);
+    for(let i=0;i<2;i++){const bt=document.createElement('button');bt.className='slot'+(rebind&&rebind.id===id&&rebind.i===i?' wait':'');
+      bt.textContent=rebind&&rebind.id===id&&rebind.i===i?'press…':BINDS[id][i]?keyName(BINDS[id][i]):'—';bt.dataset.id=id;bt.dataset.i=i;el.append(bt)}}
+}
+function assignBind(id,i,code){
+  if(code&&code.startsWith('Wheel')&&HOLD.has(id)){$('bindNote').textContent='The wheel only works for single-press actions.';return}
+  const old=BINDS[id][i];
+  for(const o in BINDS){const j=BINDS[o].indexOf(code);if(code&&j>=0&&!(o===id&&j===i)){BINDS[o][j]=old&&old.startsWith('Wheel')&&HOLD.has(o)?null:old;$('bindNote').textContent=`${keyName(code)} moved here from “${ACTIONS.find(r=>r[0]===o)[1]}”.`}}
+  BINDS[id][i]=code; applyBinds(true);
+}
+function finishRebind(code){const r=rebind;rebind=null;if(code!==undefined)assignBind(r.id,r.i,code);renderBinds();renderHelp()}
+// Sidonnan kaappaus ennen pelin omia käsittelijöitä (capture-vaihe)
+addEventListener('keydown',e=>{if(!rebind)return;e.preventDefault();e.stopImmediatePropagation();
+  finishRebind(e.code==='Escape'?undefined:e.code==='Backspace'||e.code==='Delete'?null:e.code)},true);
+addEventListener('mousedown',e=>{if(!rebind)return;e.preventDefault();e.stopImmediatePropagation();finishRebind('Mouse'+e.button)},true);
+addEventListener('wheel',e=>{if(!rebind)return;e.stopImmediatePropagation();finishRebind(e.deltaY<0?'WheelUp':'WheelDown')},{capture:true,passive:true});
+$('binds').addEventListener('click',e=>{const bt=e.target.closest('.slot');if(!bt||rebind)return;rebind={id:bt.dataset.id,i:+bt.dataset.i};$('bindNote').textContent='Press a key, mouse button or wheel · Esc cancels · Backspace clears';renderBinds()});
+function showControls(from){ctlFrom=from;$(from).hidden=true;$('controls').hidden=false;$('bindNote').textContent='';renderBinds()}
+$('bindReset').onclick=()=>{resetBinds();applyBinds(true);$('bindNote').textContent='Defaults restored.';renderBinds();renderHelp()};
+$('bindBack').onclick=()=>{rebind=null;$('controls').hidden=true;$(ctlFrom).hidden=false};
+$('ctlMenu').onclick=()=>showControls('menu');
+$('ctlPause').onclick=()=>showControls('pause');
+renderHelp();
 const centerMouse=()=>{mouse.x=W/2;mouse.y=H*.42};
 document.addEventListener('mouseleave',centerMouse);
 function startMission(key){centerMouse();initAudio();AC&&AC.resume();$('menu').hidden=$('end').hidden=true;newGame(key);state='play';lockPointer()}
@@ -2047,12 +2224,12 @@ function frameLoop(now){
   updateRain();
   cullChunks(camera.position,scene.fog.far+CHUNK.fogPad);
   renderer.render(scene,camera); rinfo.calls=renderer.info.render.calls; rinfo.tris=renderer.info.render.triangles;   // pääkuva + varjokartta
-  if(zoom&&state!=='menu'&&player&&player.alive)renderZoom();
+  if(zoom&&state!=='menu'&&player&&player.alive&&aimOnScreen())renderZoom(); else ZR.w=0;
   drawHUD(dt);
   msVal=lerp(msVal,performance.now()-t0,.1); fpsN++; if((fpsT+=dt)>=.5){fpsVal=Math.round(fpsN/fpsT);fpsN=0;fpsT=0}
 }
 resize(); requestAnimationFrame(frameLoop);
-window.__rp={get ms(){return msVal},rinfo,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
+window.__rp={get ms(){return msVal},rinfo,head:HEAD,BINDS,CM,flares,cans,cockpit,burstChaff,setZoom,setThermal,setWeather,WX,smokes,smokeT,launchSmoke,get thermal(){return thermal},get aimDist(){return aimDist},mouse,kill,makeMech,hAt,dopplerMotion,resolveHit,WPN,TYPES,get state(){return state},PT,get msgs(){return msgs},enemyTalk,get lastETalk(){return lastETalk},resetTalk(){lastETalk=-99},get gameT(){return gameT},get hover(){return hoverMech},get optT(){return optT},get alert(){return alert},get sus(){return sus},get objs(){return objs},get outcome(){return outcome},setAlert,MISSIONS,ALERT,zoneMesh,get player(){return player},mechs,stats,PIC,decoys,missiles,setWire,deployCM,dropDecoy};
 }
 </script>
 </body>
