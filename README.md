@@ -15,6 +15,13 @@ Retrohenkinen suomalainen selainpeli: poreallas, mökki, Cessna, yökerho Falcon
 
 Peli ei asenna mitään. Poistoon riittää kansion poistaminen. Tarvitsee Microsoft Edge WebView2:n, joka on valmiina Windows 11:ssä ja päivitetyissä Windows 10 -koneissa.
 
+## Työttömät Rellestää (työnimi)
+
+Taistelurobottipeli ohjaamosta, kansiossa [`mech/`](mech/): häivetaktiikkaa, tuhoutuva maasto ja kampanja.
+
+- **Selaimessa:** https://claude.ai/artifact/X1f5QrrzwWejDkgyHYVTeF
+- **Windows 10/11, toimii ilman nettiä:** [Lataa TyottomatRellestaa-Windows.zip](https://github.com/Esahvibeltaa/Paljun-herra/raw/main/lataa/TyottomatRellestaa-Windows.zip). Käyttö kuten yllä, ohjelma on `TyottomatRellestaa-win_x64.exe`. Rakennetaan komennolla `desktop/build.sh <neutralino-win_x64.exe> lataa mech`.
+
 ## Jatko-osa
 
 **Paljun Herra 2 Paluu of drunken master** on työn alla kansiossa [`paljun-herra-2/`](paljun-herra-2/).

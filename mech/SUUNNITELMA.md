@@ -600,3 +600,10 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - **claude.ai-artifact:** ei toimi. Katselimen hiekkalaatikossa `RTCPeerConnection` on `undefined`, ja julkaisuohje kieltää WebRTC:n erikseen (samoin WebSocketin ja fetchin muihin osoitteisiin). Artifact-versioon moninpeliä ei siis voi tehdä.
 - **Tavallinen Chromium** (sama moottori kuin Windows-version WebView2): rajapinta ja datakanava toimivat, ping–pong 1,4 ms. STUN epäonnistui vain pilvitestikoneen verkon takia (vain HTTPS ulos). Kotiverkossa STUN pitää testata erikseen.
 - **Johtopäätös:** moninpeli tehdään Windows-versioon (Neutralino/WebView2) tai tavalliselle verkkosivulle, ei artifactiin.
+
+## Windows-versio (v0.8)
+
+- `desktop/build.sh` yleistettiin pelikohtaiseksi (kolmas argumentti `paljun` tai `mech`). Paljun herran paketti syntyy ennallaan, tiedostokoot ovat identtiset.
+- Mech-pelin asetukset ovat kansiossa `desktop/mech/`: Neutralinon asetukset (ikkuna 1440×900, otsikko), LUEMINUT.txt ja kuvake. Kuvake on renderöity pelistä.
+- Paketissa ovat `index.html`, paikallinen `three.min.js` ja lisenssi, joten peli toimii ilman nettiä. Testattu puretusta arkistosta http-palvelimella ilman verkkoa: kampanja käynnistyy eikä virheitä tule. Vain Google-fontti korvautuu järjestelmän fontilla.
+- Jaettava lataus: `lataa/TyottomatRellestaa-Windows.zip`. Rakennetaan uudelleen aina, kun `mech/index.html` muuttuu ja Windows-versio halutaan päivittää.
