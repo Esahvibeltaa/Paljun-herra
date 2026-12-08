@@ -625,3 +625,10 @@ Silppu tutkaohjusta vastaan pelin vaihtelevissa kulmissa: 48 % (aiemmin kiinteä
 - **Sivukohteet:** kampanjan tehtävissä on pääkohde ja 1–2 vapaaehtoista sivukohdetta. Sivukohde on rakennus (`destroy` + `need:1`) tai nimetty mech (`hvt` + `tag`). Ne merkitään himmeämmällä SIDE TARGET -merkillä. Sivukohde maksaa bonuksen voitosta, ja `loot`-varuste saadaan, kun pilotti pääsee kotiin (voitto tai vetäytyminen).
 - **Erikoisvarusteet (`LOOT`):** APDS-ammukset (c1), laserin kryojäähdytys (c2), pitkän kantaman tutkaohjukset (c3), tandemkärjet ja nopea laser (c4), prototyyppioptiikka (c5). c6:n sivukohde antaa vain rahaa. Varusteet koskevat koko osastoa: `applyUpgrades` kopioi aseen arvot mechille ja kertoo ne, joten jaettu `WPN` pysyy ennallaan. Saatu varuste näkyy kampanjaruudun varustelistassa ja tehtävän tiedoissa ("recovered").
 - **Testit:** kuuntelu → tarkistus → haravointi → partio -kierto, hälytyksen raukeaminen ja kampanjan läpikäynti saaliineen. Kehysaika on ennallaan (3,6 / 3,7 ms ennen).
+
+## Hidas kulku palkitsee: ajokuorma (v0.10.1)
+
+- **`DRIVE`-taulukko:** reaktorin ja moottorien kuorma `m.load` seuraa arvoa (nopeus/huippunopeus)² noin 8 s viiveellä. Kuuma reaktori ei siis jäähdy heti pysähdyttäessä.
+- **Seisminen signaali:** askelten maatärinä kasvaa nopeuden neliönä (`sndExp`). Puolella nopeudella tärinä on neljäsosa täydestä, ennen se oli puolet.
+- **Lämpösignaali:** kiinteä liikelisä (0,15 × nopeus) on korvattu kuormalla (0,35 × load). Täysi vauhti lämmittää enemmän kuin ennen ja hiipiminen vähemmän. Kuorma tuottaa myös lämpöä (4/s × load), joten täydellä vauhdilla ammuttaessa jäähdytyksen varaa on vähemmän.
+- **Mitattu:** nopeudella 7,7 m/s tärinä on 0,20 ja nopeudella 14,7 m/s 0,73. Pysähtymisen jälkeen lämpösignaali laskee 0,28 → 0,24 noin 6 sekunnissa. Kehysaika 3,4 ms.

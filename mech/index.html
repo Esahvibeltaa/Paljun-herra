@@ -154,6 +154,10 @@ const TYPES={
 //  gate = etäisyysportin puolileveys (m), beam = keilan puolikulma (rad): välke kilpailee kohteen kanssa vain samassa portissa ja keilassa,
 //  chaffMin = silpun teho kohteeseen, joka ei ole lovessa
 const SENS={clutter:.45,notch:3,notchOwn:.25,notchSoft:4,micro:.25,gate:60,beam:.02,chaffMin:.35,decoyDop:.7,radar:950,ir:520,vis:380,seis:350,esm:1400,burn:180,jam:.4,escort:70,link:250,lockT:1.4,tick:.2,ghost:25,max:1600,idVis:1.6,idRadar:2.6};
+// Ajokuorma: hidas kulku palkitsee. load = reaktorin ja moottorien kuorma (0..1), joka seuraa nopeutta^exp viiveellä tau (s),
+// koska kuuma reaktori jäähtyy hitaasti. sndExp = askelten maatärinän nopeuseksponentti (puolet nopeudesta = neljäsosa tärinästä),
+// ir = kuorman osuus lämpösignaalista, heat = kuorman lämmöntuotto (/s, vähentää jäähdytyksen varaa ammuttaessa)
+const DRIVE={exp:2,tau:8,sndExp:2,ir:.35,heat:4};
 const MODES={combat:{name:'COMBAT',speed:1,cool:1,ir:1,snd:1},silent:{name:'SILENT',speed:.4,cool:1.35,ir:.55,snd:.35},off:{name:'SHUTDOWN',speed:0,cool:2.6,ir:.12,snd:0}};
 const COVER_CELL=40,COVER_N=Math.ceil(WORLD.size/COVER_CELL);   // metsän peittävyysruudukko
 // Katsesektori: passiiviset sensorit (näkö, IR) tarkastelevat kerrallaan yhtä sektoria (half = puolileveys). pattern = sektorien
@@ -765,7 +769,7 @@ function makeMech(typeKey,team,x,z,yaw,name,col){
     locs:{},meshes:{},guns:[],muz:{},arm:{},target:null,hitFlash:0,smokeT:0,kills:0,dmgMul:team==='red'?.7:.85,acc:T.acc,deadT:0,
     scanW:0,scanOff:0,aimY:0,aimP:0,gx:0,gy:0,pRadarT:-99,ided:new Set(),call:name,lead:false,talkT:-99,sparkT:1,yawV:0,turnCmd:0,accel:0,cueA:0,cueT:-1,mode:'combat',restartT:0,overheat:false,radarOn:T.radar,ecmOn:!!T.ecmOn,fireT:-9,obsT:0,
     sig:{radar:0,ir:0,vis:0,snd:0,em:0},know:new Map(),lock:{t:null,time:0},linkOk:true,paints:false,
-    cm:{chaff:CM.chaff,flare:CM.flare,decoy:CM.decoy,smoke:CM.smoke},sensMul:1,coolMul:1,heatMul:1,legMul:1,sway:0,hasEcm:T.ecm,
+    cm:{chaff:CM.chaff,flare:CM.flare,decoy:CM.decoy,smoke:CM.smoke},sensMul:1,coolMul:1,heatMul:1,load:0,legMul:1,sway:0,hasEcm:T.ecm,
     ai:{chatT:rnd(8,25),route:null,ri:0,post:null,beamT:0,beamFrom:null,ffT:0,t:rnd(1),strafe:rnd()<.5?1:-1,order:'free',hold:null,hurtT:0,cmT:0,cmKind:null,wp:null,inv:null,silent:false,hitT:-9,ecmT:0,spotT:0,mode:'patrol',modeT:rnd(...HUNT.every),holdT:0,stepT:0,chk:null,pt:null,n:0,susT:0}};
   for(const k of LOCS){m.locs[k]={armor:ARMOR_BASE[k].map(v=>v*T.armor),integ:[1,1,1],hp:STRUCT_BASE[k]*T.struct,max:STRUCT_BASE[k]*T.struct,dead:false,
     comps:(FIXED_COMPS[k]||[]).map(c=>({k:c,hp:c==='reactor'?CRIT.reactorHp:1,max:c==='reactor'?CRIT.reactorHp:1,dead:false}))};m.meshes[k]=[]}
@@ -1169,9 +1173,9 @@ function computeSig(m){
   const M=MODES[m.mode], sr=Math.min(1,Math.abs(m.speed)/m.T.speed), sz=m.T.s*m.T.s, firing=gameT-m.fireT<1.5;
   const cov=coverAt(m.pos.x,m.pos.z);
   m.sig.radar=m.T.rcs*(.5+.5*cov);   // liikkeen vaikutus lasketaan tutkakohtaisesti (dopplerMotion)
-  m.sig.ir=(.2+m.heat/100*.8+.15*sr)*M.ir*(1-WX.irFlat*WX.rain);   // sade jäähdyttää pintaa
+  m.sig.ir=(.2+m.heat/100*.8+DRIVE.ir*m.load)*M.ir*(1-WX.irFlat*WX.rain);   // sade jäähdyttää pintaa
   m.sig.vis=sz*(.7+.3*sr+(firing?.8:0))*cov;
-  m.sig.snd=sz*(sr*M.snd+(firing?.5:0))*(1-WX.snd*WX.rain);   // sateen kohina peittää askeleet
+  m.sig.snd=sz*(sr**DRIVE.sndExp*M.snd+(firing?.5:0))*(1-WX.snd*WX.rain);   // sateen kohina peittää askeleet
   m.sig.em=(m.ecmOn?1.6:0)+(gameT-m.talkT<2?ECHAT.em:0);   // puhelähetys näkyy ESM:lle
 }
 // Kaiun kerroin tutkalle m kohteesta t, kun u = yksikkövektori m→t ja p = kohteen keskipiste. Tulos DOP-olioon (ei varauksia)
@@ -1315,7 +1319,8 @@ function updateSensors(dt){
 function updateMech(m,dt){
   if(!m.alive)return;
   const M=MODES[m.mode];
-  m.heat=Math.max(0,m.heat+dt*((m.heatMul-1)*5-11*m.coolMul*M.cool));
+  const sr=Math.min(1,Math.abs(m.speed)/m.T.speed);m.load+=(sr**DRIVE.exp-m.load)*Math.min(1,dt/DRIVE.tau);   // reaktori lämpenee ja jäähtyy viiveellä
+  m.heat=Math.max(0,m.heat+dt*((m.heatMul-1)*5+DRIVE.heat*m.load-11*m.coolMul*M.cool));
   if(m.heat>=100&&m.mode!=='off'){m.mode='off';m.overheat=true;m.restartT=0;if(m===player)say('COMPUTER','Overheat. Emergency shutdown.','#ff9b7d')}
   if(m.overheat&&m.heat<45){m.overheat=false;m.restartT=RESTART;if(m===player)say('COMPUTER','Temperature down, restart sequence begins.','#7dffd8')}
   if(m.restartT>0&&(m.restartT-=dt)<=0){m.restartT=0;m.mode='combat';if(m===player)say('COMPUTER','All systems online.','#7dffd8')}
