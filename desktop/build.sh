@@ -9,7 +9,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 EXE="${1:?Anna polku tiedostoon neutralino-win_x64.exe}"
-OUT="${2:-$HERE/dist}"
+OUT="${2:-$HERE/dist}"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"   # absoluuttinen, koska zip ajetaan työkansiosta
 GAME="${3:-paljun}"
 # Pelikohtaiset tiedot: asetuskansio (neutralino.config.json, icon.png, LUEMINUT.txt), nimi ja pelin tiedostot
 case "$GAME" in
