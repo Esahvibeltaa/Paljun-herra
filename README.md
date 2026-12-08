@@ -17,10 +17,7 @@ Peli ei asenna mitään. Poistoon riittää kansion poistaminen. Tarvitsee Micro
 
 ## Työttömät Rellestää (työnimi)
 
-Taistelurobottipeli ohjaamosta, kansiossa [`mech/`](mech/): häivetaktiikkaa, tuhoutuva maasto ja kampanja.
-
-- **Selaimessa:** https://claude.ai/artifact/X1f5QrrzwWejDkgyHYVTeF
-- **Windows 10/11, toimii ilman nettiä:** [Lataa TyottomatRellestaa-Windows.zip](https://github.com/Esahvibeltaa/Paljun-herra/raw/main/lataa/TyottomatRellestaa-Windows.zip). Käyttö kuten yllä, ohjelma on `TyottomatRellestaa-win_x64.exe`. Rakennetaan komennolla `desktop/build.sh <neutralino-win_x64.exe> lataa mech`.
+Taistelurobottipeli ohjaamosta on siirretty omaan repoonsa: [Esahvibeltaa/Tyottomat-Rellestaa](https://github.com/Esahvibeltaa/Tyottomat-Rellestaa). Pelin historia, Windows-lataus ja ohjeet ovat siellä.
 
 ## Jatko-osa
 

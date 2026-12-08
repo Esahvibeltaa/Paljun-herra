@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Rakentaa pelin Windows-version (Neutralinojs) zip-paketiksi.
-# Käyttö: desktop/build.sh <neutralino-win_x64.exe> [kohdekansio] [peli]
-#   peli = paljun (oletus, Paljun herra) tai mech (Työttömät Rellestää)
+# Käyttö: desktop/build.sh <neutralino-win_x64.exe> [kohdekansio]
 # Neutralinon ajotiedosto: https://github.com/neutralinojs/neutralinojs/releases (v5.6.0, zip-paketista).
 # Tarvitsee: python3 (Pillow kuvakkeelle), zip. Sisältö paketoidaan omalla skriptillä (pack_neu.py), ei npm-riippuvuuksia.
 set -euo pipefail
@@ -10,13 +9,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 EXE="${1:?Anna polku tiedostoon neutralino-win_x64.exe}"
 OUT="${2:-$HERE/dist}"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"   # absoluuttinen, koska zip ajetaan työkansiosta
-GAME="${3:-paljun}"
-# Pelikohtaiset tiedot: asetuskansio (neutralino.config.json, icon.png, LUEMINUT.txt), nimi ja pelin tiedostot
-case "$GAME" in
-  paljun) CONF="$HERE"; NAME=PaljunHerra; FILES=("$ROOT/index.html") ;;
-  mech)   CONF="$HERE/mech"; NAME=TyottomatRellestaa; FILES=("$ROOT/mech/index.html" "$ROOT/mech/three.min.js" "$ROOT/mech/three.LICENSE") ;;
-  *) echo "Tuntematon peli: $GAME (paljun tai mech)" >&2; exit 1 ;;
-esac
+# Asetuskansio (neutralino.config.json, icon.png, LUEMINUT.txt), nimi ja pelin tiedostot
+CONF="$HERE"; NAME=PaljunHerra; FILES=("$ROOT/index.html")
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
